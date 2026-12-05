@@ -767,10 +767,13 @@ function main(argv) {
         const idp = identityProblem(s, call[0]); if (idp) { call[1].void = true; save(s, { ev: 'void', id: call[0], identity: call[1].identity }); die(idp); }
         call[1].contained = true;
       }
-      const t0 = Date.now(), r = sh(command, [], { cwd: dir, shell: true, timeout: 3 * 3600e3 });
+      const began = { state: s.state, entryN: s.entryN }, t0 = Date.now(), r = sh(command, [], { cwd: dir, shell: true, timeout: 3 * 3600e3 });
       const rec = { kind, command, cwd: cwd ? dir : null, code: r.code, sha: head(cwd ? dir : undefined), secs: Math.round((Date.now() - t0) / 100) / 10, t: now(), digest: sha256(r.out).slice(0, 16), tail: r.out.split('\n').slice(-12).join('\n'), judgment };
-      s.entry.runs.push(rec); s.runs.push(rec); if (s.state === 'CONSOLIDATE' && !cwd && dirty(s).length) s.entry.lastEditT = rec.t; save(s, { ev: 'run', ...rec, tail: undefined });
+      const f = load(taskOpt), sameEntry = f.entryN === began.entryN; // other engine commands may have saved while the command ran: record into what they saved
+      if (sameEntry) f.entry.runs.push(rec); f.runs.push(rec); if (sameEntry && f.state === 'CONSOLIDATE' && !cwd && dirty(f).length) f.entry.lastEditT = rec.t;
+      save(f, { ev: 'run', ...rec, tail: undefined, ...(sameEntry ? {} : { begunIn: began.state }) });
       process.stdout.write(r.out); console.log(`\n[bridgecode] ${kind} exit ${r.code} on ${rec.sha.slice(0, 7)}${cwd ? ' in ' + rel(dir) : ''} in ${rec.secs}s (digest ${rec.digest})`);
+      if (!sameEntry) console.log(`[bridgecode] the task moved from ${began.state} to ${f.state} while this ran: the run is on record, but it is no evidence for ${f.state}; run it again there if it is needed`);
     },
     judge() {
       const s = load(taskOpt), options = (opt('--options') || '').split(',').filter(Boolean), self = opt('--self'), [kind, ...ids] = a, e = s.entry;
