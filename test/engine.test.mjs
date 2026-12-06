@@ -342,6 +342,24 @@ test("a task begun before the single features stage resumes: its stage is droppe
  r.ok("brief","intent: resume");assert.equal(r.state().rung,"first");assert.equal(r.state().pending,"first");assert.ok(!("stage" in r.state()));
 });
 
+test("a run keeps what other engine commands saved while its command ran, and counts only for the entry it began in",t=>{
+ const r=repo(t);r.ok("init","FOCUSED","demo","x");
+ r.write("add.js",ADD);r.commit("product");
+ r.ok("brief","intent: sum");r.prevent();r.ok("freeze");r.commit("rubric");r.answer("go");
+ r.ok(...r.adv("LOOP"));r.prevent();
+ const engine=`"${process.execPath}" .bridgecode/engine/engine.mjs`;
+ // the command records a question through the engine, as a second session would while a long check runs
+ r.ok("run","--",`${engine} question "asked while the check ran" && node add.js 2 3`);
+ assert.ok(r.state().entry.questions.some(q=>q.text==="asked while the check ran"),"the question saved during the run is kept");
+ assert.equal(r.state().entry.runs.length,1);
+ // the command moves the task on: the run stays on record but is no evidence for the entry it did not begin in
+ const entryBefore=r.state().entryN;
+ const out=r.ok("run","--",`${engine} advance ASK --load none --why "the user changed the goal" && node add.js 2 3`);
+ assert.equal(r.state().state,"ASK");assert.equal(r.state().entryN,entryBefore+1);
+ assert.equal(r.state().entry.runs.length,0);assert.equal(r.state().runs.length,2);
+ assert.match(out,/moved from LOOP to ASK while this ran/);
+});
+
 // Read-only .git: Windows denies creating entries under .git (git reads still work); POSIX removes write permission.
 const USER=process.platform==="win32"?spawnSync("whoami",{encoding:"utf8"}).stdout.trim():null;
 const lock=dir=>process.platform==="win32"?spawnSync("icacls",[dir,"/deny",`${USER}:(OI)(CI)(AD,WD)`],{encoding:"utf8"}):spawnSync("chmod",["-R","a-w",dir]);
