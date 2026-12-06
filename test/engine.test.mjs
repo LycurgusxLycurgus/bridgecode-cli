@@ -103,6 +103,9 @@ test("walk FOCUSED, new code: DEFINE → tiny LOOP → pre-release GATE → CONS
  r.refused(/MET needs evidence, counterfeit and boundary/,"judge","loop","--self","temporary/demo/v.md");
  r.write("temporary/demo/v.md",MET("G1.C1")+MET("G1.C2"));r.ok("judge","loop","--self","temporary/demo/v.md");
  assert.equal(r.state().history.at(-1).outcome,"PASS");
+ // with every required criterion established, a PASS leads only to the gate: a LOOP there would have nothing to judge
+ assert.match(r.refused(null,...r.adv("LOOP")),/after a PASS: .*advance GATE/);
+ assert.match(r.ok("report"),/open: none — next: GATE/);
  // a targetless BREAK is refused with the allowed transition, never with a forbidden one
  const brk=r.refused(null,...r.adv("BREAK"));
  assert.match(brk,/nothing to fix; .*advance GATE/);COVERED.set("breakTargets",brk);
@@ -340,6 +343,24 @@ test("a task begun before the single features stage resumes: its stage is droppe
  const out=r.ok("status");
  assert.doesNotMatch(out,/stage (CORE|NON-CORE)|· stage /);assert.match(out,/STEP BACK PENDING after gate REGRESSION: .*stepback tiny/);
  r.ok("brief","intent: resume");assert.equal(r.state().rung,"first");assert.equal(r.state().pending,"first");assert.ok(!("stage" in r.state()));
+});
+
+test("a task an earlier engine let into a LOOP with every criterion established exits to the gate without a judging",t=>{
+ const r=repo(t);r.ok("init","FOCUSED","demo","x");
+ r.write("add.js",ADD);r.commit("product");
+ r.ok("brief","intent: sum");r.prevent();r.ok("freeze");r.commit("rubric");r.answer("go");
+ r.ok(...r.adv("LOOP"));r.prevent();
+ r.ok("run","--before","--","node","add.js","2","3");r.ok("run","--","node","add.js","2","3");
+ r.write("temporary/demo/v.md",MET("G1.C1"));r.ok("judge","loop","--self","temporary/demo/v.md");
+ const enginePath=path.join(r.root,".bridgecode/engine/engine.mjs");
+ const fixedRoute="return to === next ? [] : [`after a PASS:";
+ assert.ok(ENGINE_SRC.includes(fixedRoute));
+ fs.writeFileSync(enginePath,ENGINE_SRC.replace(fixedRoute,"return [next, 'LOOP'].includes(to) ? [] : [`after a PASS:")); // the 4.6.0 route
+ r.ok(...r.adv("LOOP"));
+ fs.writeFileSync(enginePath,ENGINE_SRC);
+ r.prevent();
+ r.refused(/nothing to judge: .*advance GATE/,"judge","loop","--self","temporary/demo/v.md");
+ r.ok(...r.adv("GATE"));assert.equal(r.state().state,"GATE");
 });
 
 // Read-only .git: Windows denies creating entries under .git (git reads still work); POSIX removes write permission.

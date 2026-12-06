@@ -298,6 +298,8 @@ function main(argv) {
   const required = (s) => { const C = rubric().crit; return s.adopted ? C.filter((c) => c.cls === 'CORE' || s.touched.includes(c.id) || !s.baselineIds.includes(c.id)) : C; };
   const requiredIds = (s) => required(s).map((c) => c.id);
   const openRequired = (s) => requiredIds(s).filter((id) => !s.est.includes(id));
+  // A LOOP with every required criterion established and no next-shot due has nothing to judge; the pre-release gate re-checks its work end to end.
+  const idleLoop = (s) => s.state === 'LOOP' && !s.nextShot && !openRequired(s).length;
   const gateKind = (s) => s.prePassed ? 'release' : 'pre-release'; // one features stage: the end-to-end gate before CONSOLIDATE, then the release gate on the frozen candidate
   const openTargets = (s, ids) => { const known = rubric().crit.map((c) => c.id), t = (ids || []).filter((id) => known.includes(id) && !s.est.includes(id)); return t.length ? t : openRequired(s); };
   const scopeOf = (s, kind) => kind === 'gate' || ['oneshot', 'explore', 'merge', 'plan'].includes(kind) || (s.nextShot && ['loop', 'break'].includes(kind)) ? requiredIds(s) // the next-shot is judged on every criterion
@@ -429,12 +431,12 @@ function main(argv) {
     realRun: (s) => s.entry.runs.some((r) => r.kind === 'run' && !r.cwd && (r.code === 0 || r.judgment)) ? [] : [`a real run of the one-shot on real input: ${CMD} run -- <command>`],
     seenFailing: (s) => {
       const targets = (s.prevent && s.prevent.targets) || s.targets, needed = judgeOf(s, 'loop') === 'root' || targets.some((t) => s.failedEver.includes(t));
-      if (!needed || s.entry.judged) return []; // judge loop checked it against the BEST of that moment; a PASS moves BEST
+      if (!needed || s.entry.judged || idleLoop(s)) return []; // judge loop checked it against the BEST of that moment; a PASS moves BEST
       return s.entry.runs.some((r) => r.kind === 'before' && r.sha === bestSha(s) && (r.code !== 0 || r.judgment)) ? [] : [`the target seen failing on BEST: ${CMD} run --before -- <the target's check> (the engine runs it in a worktree of BEST; add --judgment when the evidence is the criterion's real output)`];
     },
     judged: (s) => {
       const j = s.entry.judged, kind = JUDGE_KIND[s.state], who = judgeOf(s, kind);
-      if (!j) return [who === 'root' ? `your verdict per target: write it in the judge card's format and ${CMD} judge ${kind} --self <file>` : `the judging: ${CMD} call reviewer (${roleRows('reviewer').length}×), then ${CMD} judge ${kind} <reviewer-ids>`];
+      if (!j) return idleLoop(s) ? [] : [who === 'root' ? `your verdict per target: write it in the judge card's format and ${CMD} judge ${kind} --self <file>` : `the judging: ${CMD} call reviewer (${roleRows('reviewer').length}×), then ${CMD} judge ${kind} <reviewer-ids>`];
       return j.outcome ? [] : [`settle every NOT_MET: ${CMD} reproduce <ID> yes|no -- <command> | reproduce <ID> missing "<why>"`];
     },
     e2eRun: (s) => s.state === 'GATE' && !s.entry.runs.some((r) => r.kind === 'e2e' && r.code === 0) ? [`one end-to-end real run of every feature on ${gateKind(s) === 'release' ? 'the frozen candidate' : 'HEAD'}: ${CMD} run --e2e -- <command>`] : [],
@@ -443,7 +445,7 @@ function main(argv) {
       const j = s.entry.judged; if (!j || j.outcome !== 'PASS') return [];
       if (s.state === 'GATE') { const next = j.gate === 'release' ? 'ACCEPT' : 'CONSOLIDATE'; return to === next ? [] : [`the ${j.gate} gate passed: ${CMD} advance ${next}`]; }
       const next = s.nextShot || openRequired(s).length ? 'LOOP' : 'GATE';
-      return [next, 'LOOP'].includes(to) ? [] : [`after a PASS: ${CMD} advance ${next}${s.nextShot ? ' (the next-shot)' : ''}`];
+      return to === next ? [] : [`after a PASS: ${CMD} advance ${next}${s.nextShot ? ' (the next-shot)' : ''}`];
     },
     allEstablished: (s) => openRequired(s).length ? [`criteria still open: ${openRequired(s).join(', ')}: ${CMD} advance LOOP`] : [],
     nextShotDone: (s) => s.nextShot ? [`the next-shot has not passed (one LOOP that repairs every failing criterion and moves the one-shot into the architecture's layout, judged on every criterion): ${CMD} advance LOOP`] : [],
