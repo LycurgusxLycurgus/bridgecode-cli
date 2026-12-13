@@ -8,11 +8,10 @@ export const METADATA_PATH = ".bridgecode/installation.json";
 export const SCHEMA_VERSION = 2;
 export const MANIFEST_SCHEMA = 3;
 export const LEGACY_HOOK_PATH = ".codex/hooks/bridgecode-turn.mjs";
-export const SPECIALISTS = ["bertram-gilfoyle", "tony-stark", "best-agent", "signal", "taste", "distillation", "monoprompting", "memory", "writing", "copywriting", "design", "imagegen"];
-export const CARDS = ["adopt", "define", "planner", "merge", "judge", "explore", "explorer", "oneshot", "loop", "step-back", "dynamic", "mechanical", "break", "breaker", "gate", "consolidate", "ask", "accept", "condense", "report", "done", "stopped"];
-export const CORE_CARDS = ["best-agent", "signal", "bertram-gilfoyle", "tony-stark"];
+export const SPECIALISTS = ["bertram-gilfoyle", "tony-stark", "best-agent", "signal", "default-practices", "taste", "distillation", "monoprompting", "memory", "writing", "copywriting", "design", "imagegen"];
+export const CARDS = ["flow", "define", "loop", "stepback", "gate", "redefine", "accept", "done", "planner", "judge", "breaker", "explorer", "dynamic", "mechanical"];
 // Package path under engine/ -> installed under .bridgecode/engine/.
-export const ENGINE_FILES = ["engine.mjs", "flow.json", "triggers.json", ...CARDS.map(c => `cards/${c}.md`), ...CORE_CARDS.map(c => `core/${c}.md`)];
+export const ENGINE_FILES = ["engine.mjs", ...CARDS.map(c => `cards/${c}.md`)];
 export const ENGINE_DIR = ".bridgecode/engine";
 // roles.json is written by the CLI from the installed extensions and is outside the owned set.
 export const ROLES_PATH = `${ENGINE_DIR}/roles.json`;

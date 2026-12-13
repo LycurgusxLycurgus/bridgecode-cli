@@ -37,6 +37,8 @@ TOKENS_USED: ~2387
 - G7.C5 | CORE | A hand-edited `state.json` is refused until `recover`, and `answer` is refused when the quoted words appear in no prompt the hook recorded, seen in the refusals | scope: task records | unsupported: no recorded prompt marks the answer UNWITNESSED | evidence: test/engine.test.mjs
 - G7.C6 | CORE | Outcomes move the rung as the ladder table in `flow.json` states, seen in the task state after scripted judgings | scope: the scripted sequences | unsupported: none | evidence: test/engine.test.mjs
 - G7.C7 | NON-CORE | A computed trigger binds its specialist on a rubric tag, a state and a changed-file pattern, and the call packet of each role `triggers.json` names carries it, seen in the turn line and the packet | scope: engine/triggers.json | unsupported: none | evidence: test/engine.test.mjs
+### G8 Standalone distribution
+- G8.C1 | CORE | The iteration 11 archive installs independently in Codex, Claude Code and experimental Claude projects, passes doctor and leaves a repeat update unchanged | scope: 4.6.4-exp-build-11 | unsupported: other hosts | evidence: test/tarball.test.mjs and the release asset
 ## Drop
 - Model compliance and live hook delivery | no installation can prove them | the behavioral tasks of spec 19
 - Cursor, OpenCode and other harnesses | no edition targets them | a requested harness edition

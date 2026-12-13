@@ -90,12 +90,12 @@ test("an unrecorded 4.3 bootstrap in CLAUDE.md is refused without writes",async 
 });
 test("a new payload path that collides with repository content stops before writes, even when bytes match",async t=>{
  const root=await fixture(t);
- await mkdir(path.join(root,".bridgecode/engine"),{recursive:true});
- await writeFile(path.join(root,".bridgecode/engine/flow.json"),"repository owned");
+ await mkdir(path.join(root,".bridgecode/engine/cards"),{recursive:true});
+ await writeFile(path.join(root,".bridgecode/engine/cards/flow.md"),"repository owned");
  const before=await snapshot(root);
  await assert.rejects(installBridgecode(options(root)),/conflicts/);
  assert.deepEqual(await snapshot(root),before);
- await writeFile(path.join(root,".bridgecode/engine/flow.json"),await readFile(path.join(PACKAGE_ROOT,"engine/flow.json")));const identical=await snapshot(root);
+ await writeFile(path.join(root,".bridgecode/engine/cards/flow.md"),await readFile(path.join(PACKAGE_ROOT,"engine/cards/flow.md")));const identical=await snapshot(root);
  await assert.rejects(installBridgecode(options(root)),/conflicts/);
  assert.deepEqual(await snapshot(root),identical);
 });

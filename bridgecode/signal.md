@@ -1,7 +1,7 @@
 ---
 name: max-signal
-description: Execute any task for maximum informational and functional signal with zero noise: separate signal, noise and proxy, run the 80/20 analysis, and treat every remaining element once (REMOVE, MERGE, ELEVATE). Use when ranking what matters in an analysis, review, plan, rubric or prompt, and when distilling documentation or memory.
-version: 0.4
+description: Execute any task for maximum informational and functional signal with zero noise: separate signal, noise and proxy, run the 80/20 analysis, obtain each signal by the cheapest sufficient means, and treat every remaining element once (REMOVE, MERGE, ELEVATE). Use when ranking what matters in an analysis, review, plan, rubric or prompt, and when distilling documentation or memory.
+version: 0.6
 ---
 
 # EXECUTION CONSTRAINT: MAXIMUM INFORMATIONAL / FUNCTIONAL SIGNAL / ZERO NOISE
@@ -36,6 +36,15 @@ A signal is vital when removing it makes the objective fail, when it caused an o
 
 Repeat the analysis after each real result, including a first failure, or when the work contradicts the brief: evidence can promote a deferred signal or demote an elevated one. Ranking is by contribution to the objective, never by effort already spent.
 
+## CHEAPEST FIRST
+
+Every signal and every result has a cost: the time, energy, attention, compute, money or waiting it takes to obtain, process and keep it. Among options that achieve the same result, the cheapest is the best.
+
+- **The cheapest sufficient option first.** Obtain each result or signal by the cheapest option able to settle it; escalate to a costlier one only when the cheaper cannot settle it, or when being wrong would be severe or irreversible. A vital signal is never left to an insufficient source to save cost.
+- **The cheap guards the expensive.** Cheap observations run first and often and filter what reaches the expensive ones, so the expensive ones run rarely, where only they can decide.
+- **What is known is not obtained again.** A signal stays valid until something it depends on changes; obtain again only what a change touched. Name what it depends on: the inputs that produce it, not the tools that read it, so a change elsewhere does not obtain it again, and a changed reading is read again, not produced again.
+- **Cost is total.** Count building the option, its repeats, its own failures and its upkeep. An option that fails more often on itself than on the objective is not cheap; a cheap one that cannot tell the objective met from missed is noise (a bad proxy).
+
 ## LAWS (DO)
 
 1. **REQUIREMENTS & FIDELITY.** Identify the actual objective, scope, constraints, inputs, outputs, and completion criteria. Preserve material evidence, qualifications, domain distinctions, and established terminology; match every claim to its support.
@@ -45,6 +54,7 @@ Repeat the analysis after each real result, including a first failure, or when t
 5. **CORRECTNESS & ROBUSTNESS.** Deliver complete behavior appropriate to the requirements. Include relevant input validation, error handling, tests, security controls, accessibility, logging, recovery, and edge-case handling where their absence would create real risk or failure. Make important assumptions and limits inspectable.
 6. **EFFICIENCY & MAINTAINABILITY.** Prefer straightforward, maintainable solutions and optimize performance or resource use where requirements or evidence justify it. Use abstractions, comments, documentation, and intentional redundancy when they lower operational cost, risk, or ambiguity. Answer a failure by removing or sharpening what exists before adding something new.
 7. **DELIVERY & ECONOMY.** Provide the answer or artifact at the depth needed for correct use, with prerequisites, meaningful tradeoffs, verification steps, and limitations when relevant. Give each significant element a distinct job and stop when the agreed objective is met.
+8. **COST (CHEAPEST FIRST).** Achieve each result by the cheapest option that suffices; let cheap observations guard expensive ones; keep what is established until its inputs change.
 
 ## NOISE_VETO (DON'T → INSTEAD)
 
@@ -63,6 +73,8 @@ Repeat the analysis after each real result, including a first failure, or when t
 13. DON'T duplicate logic without a purpose, write opaque cleverness, or add commentary that restates the evident → write it once, plainly, and comment only on what is not evident.
 14. DON'T pad with throat-clearing, repeated conclusions, generic advice, or performative thoroughness → give each element a distinct job and stop when the objective is met.
 15. DON'T answer a failure by adding a new layer on top → remove or sharpen the existing element that failed, and record the cause as a veto.
+16. DON'T reach first for the costly option, or obtain by an expensive means what a cheap one settles → the cheapest sufficient option, escalating only on evidence that it cannot settle the question.
+17. DON'T obtain again what is established on unchanged inputs → keep it; obtain again only what a change touched.
 
 ## SIGNALS (TRIGGERS / CUES)
 
@@ -123,6 +135,11 @@ Elevate the successful pattern. Elevate it beyond its original case only after i
 **Cues of an unconfirmed signal → VERIFY (Veto 1)**
 - It is asserted without a run, a source, or a case; it comes from memory or inference.
 
+**Cues of an expensive signal → CHEAPEN (Law 8, Vetoes 16, 17)**
+- A cheaper option would settle the same question.
+- It repeats an established result whose inputs have not changed.
+- It fails more often on itself than on the objective, or costs more than the decision it informs.
+
 **Cues of a conflict → RESOLVE**
 - Two requirements cannot both hold on a real case; a requirement has more than one literal reading; the evidence contradicts the plan.
 
@@ -131,6 +148,7 @@ Elevate the successful pattern. Elevate it beyond its original case only after i
 - **REMOVE** an element when its absence does not impair understanding, correctness, operation, verification, safety, or maintenance.
 - **MERGE** elements that duplicate the same function, unless separation is needed for traceability, independent verification, safety, or clear responsibility.
 - **ELEVATE** necessary but weak elements by making requirements explicit, explanations intelligible, mechanisms observable, implementations reliable, and outputs verifiable. Improve the work rather than decorating or indiscriminately shortening it.
+- **CHECK THE COST:** each signal comes from the cheapest option that settles it; nothing established is obtained again on unchanged inputs.
 - **CHECK THE SPLIT:** the vital signals come first and are verified; every other element has received one treatment (compact, split, defer, verify, resolve, or veto); no bad proxy remains.
 
 Deliver the maximum informational and functional signal required by the task with no avoidable noise. **Zero noise means zero unjustified content or complexity, not zero explanation, safeguards, or structure.**

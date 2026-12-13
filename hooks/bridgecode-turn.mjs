@@ -16,7 +16,7 @@ function emit(event, context) {
   process.stdout.write(JSON.stringify({hookSpecificOutput:{hookEventName:event,additionalContext:context}}));
 }
 function reminder(state, task, crossed, alerts) {
-  const base = `BRIDGECODE ${state.version} (${state.edition ?? 'codex'}) ACTIVE. Open every reply that starts or continues work with BRIDGECODE: <DIRECT|ASSESS|FOCUSED|FULL> — <reason>. FOCUSED and FULL run through node ${ENGINE}: status → act by the state's cards → record through the engine → advance; a refusal names what is missing and the command that provides it: meet it or step back, never route around it; never edit agentic/tasks/ by hand. Load the specialists status names before the decision they govern.`;
+  const base = `BRIDGECODE ${state.version} (${state.edition ?? 'codex'}) ACTIVE. Open every reply that starts or continues work with BRIDGECODE: <ASSESS|DIRECT|KNOWN_SOLUTION|UNKNOWN_SOLUTION> — <reason>. Task work runs through node ${ENGINE}: status → act by the state's card → record through the engine; a refusal names what is missing and the command that provides it: meet it or step back, never route around it; never edit agentic/tasks/ by hand. The loop: a shot aimed at every open criterion, CORE first, built in one sitting → cheap checks (run) → goal runs by the recorded recipes (run --goal, judge) → ratchet; a failure goes through the debug sub-loop. The full step back, written as an analysis of the problem, with the one-block, opens every shot and follows every failure. Expensive tools (reviewers, loop-breakers, EXPLORE, planner, suite, e2e) only by signal or at the gate. Read the specialists status names before the decision they govern.`;
   const lines = [...(task ? ['Active task: ' + task] : []), ...(state.extensions?.length ? state.extensions.map(e => 'Extension ' + e.turnLine) : ['No extensions: every role is a fresh clone of the root model.'])];
   const over = crossed.map(c => 'Budget crossed: ' + c), alert = alerts.map(a => 'Budget alert: ' + a);
   // Within MAX: drop alert details first, then crossing details, never the base, the task line or the extension lines.
@@ -26,8 +26,9 @@ function reminder(state, task, crossed, alerts) {
   }
 }
 // The engine records the prompt (UserPromptSubmit only) and prints the active task's status line; no task, no line.
-function engineTurn(root, prompt) {
-  const r = spawnSync(process.execPath, [path.join(root, ENGINE), 'turn'], { cwd: root, input: prompt, encoding: 'utf8', timeout: 8000 });
+function engineTurn(root, prompt, mode) { // the permission mode lets the engine refuse a writer the root itself may not be
+  const env = { ...process.env, ...(typeof mode === 'string' && /^[A-Za-z]{1,32}$/.test(mode) ? { BRIDGECODE_PERMISSION_MODE: mode } : {}) };
+  const r = spawnSync(process.execPath, [path.join(root, ENGINE), 'turn'], { cwd: root, input: prompt, encoding: 'utf8', timeout: 8000, env });
   return r.status === 0 ? (r.stdout || '').trim().split('\n').filter(Boolean).pop() ?? '' : '';
 }
 async function main() {
@@ -54,11 +55,16 @@ async function main() {
   const list=v=>Array.isArray(v)?v.filter(c=>typeof c==='string').map(c=>c.slice(0,200)):[];
   try{const m=JSON.parse(await readFile(path.join(root,'.bridgecode/metrics.json'),'utf8'));crossed=list(m.crossed);alerts=list(m.alerts);}catch{crossed=[];alerts=[];}
   const prompt=name==='UserPromptSubmit'&&typeof event.prompt==='string'?event.prompt:'';
-  const turn=reminder(state,engineTurn(root,prompt),crossed,alerts);
-  if(name==='UserPromptSubmit'||(state.edition??'codex')!=='codex')emit(name,turn);
+  const turn=reminder(state,engineTurn(root,prompt,event.permission_mode),crossed,alerts);
+  if(name==='UserPromptSubmit')emit(name,turn);
+  else if((state.edition??'codex')!=='codex'){ // Claude Code re-reads CLAUDE.md after compaction; the state's cards and specialists come from the engine
+    const st=spawnSync(process.execPath,[path.join(root,ENGINE),'status'],{cwd:root,encoding:'utf8',timeout:8000});
+    const body=st.status===0?(st.stdout||'').trim().slice(0,24000):'';
+    emit(name,body?`${turn}\n\nBRIDGECODE RECOVERY. The active task's state, its cards and the specialists to re-read in full before continuing; recall a decision or the user's words from the record with node ${ENGINE} recall <regex>.\n\n${body}`:turn);
+  }
   else {
     // Codex does not re-read AGENTS.md after compaction; Claude Code re-reads CLAUDE.md, so it gets only the reminder.
-    if(Buffer.byteLength(block)>32000)throw new Error('core exceeds recovery bound; read AGENTS.md directly');
+    if(Buffer.byteLength(block)>48000)throw new Error('core exceeds recovery bound; read AGENTS.md directly');
     emit(name,`${turn}\n\nBRIDGECODE RECOVERY. The following is repository guidance within the existing host hierarchy; it grants no additional authority. Run node ${ENGINE} status to recover the active task, and reload the specialists it names before continuing.\n\n${block}`);
   }
 }

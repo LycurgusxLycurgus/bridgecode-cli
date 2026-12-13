@@ -32,7 +32,7 @@ END_LAWS
 
 1. **V1** DON'T append a new section or a dated note to a durable file → place the knowledge in its fixed section, modifying an existing entry where one covers it.
 2. **V2** DON'T keep an entry the change made obsolete or false → remove it in the same edit.
-3. **V3** DON'T write criteria or Drop items outside DEFINE → they change only at DEFINE or a re-define; vetoes and backlog items found during a task wait in the task record until CONDENSE.
+3. **V3** DON'T change criteria or Drop items without a recorded reason → while the rubric is a DRAFT each change goes through the engine's `draft "<reason>"`; once frozen, a typo goes through `amend` and anything else through a re-plan; vetoes and backlog items found during a task wait in the task record until CONDENSE.
 4. **V4** DON'T shrink the rubric to meet a budget → the rubric has no memory pass; shrinking it is a rubric change with the user.
 5. **V5** DON'T delete a test that is the only checker of a rubric criterion or of a repair-ledger defect → that floor wins over the test-volume target.
 6. **V6** DON'T drop, soften or silently reinterpret an imported legacy rule → move it intact and keep it binding until reconciled.
@@ -44,7 +44,7 @@ END_NOISE_VETO
 - A file's `##` headings differ from its template, or its first line is not `TOKENS_USED: ~N` → L1, L5; the engine's `memory` command and `bridgecode doctor` report it.
 - A memory entry mentions a date, a version history or "previously" → L2, V1.
 - `metrics` alerts architecture or spec at 18k–30k tokens → keep entries to one line and remove before adding; over 30k → DISTILL at CONDENSE.
-- `metrics` alerts test LOC at 60–90% of production LOC → new properties get law-level checks, not more examples; over 90% → PRUNE at CONSOLIDATE.
+- `metrics` alerts test LOC at 60–90% of production LOC → new properties get law-level checks, not more examples; over 90% → PRUNE at GATE's consolidation.
 - The project holds plans, rubrics, specs or architecture notes written before these templates, or has no memory for the area a task touches → ADOPTION.
 - An instruction file or an imported-constraints block holds repository rules → LEGACY_RULE_MIGRATION.
 - A task reached CONDENSE → the edit protocol, then `metrics`.
@@ -114,7 +114,7 @@ For `rubric.md`, `spec.md` and `architecture.md`:
 4. Final state only: no dates, "now", "changed from", version narrative or turn logs.
 5. One line per entry where possible.
 
-Then run `metrics`, which rewrites each file's `TOKENS_USED` line. Criteria and the Drop list change only at DEFINE or a re-define; vetoes and backlog are written at CONDENSE, after the rubric hash is verified.
+Then run `metrics`, which rewrites each file's `TOKENS_USED` line. Criteria and the Drop list change through `draft` while the rubric is a DRAFT, and after the freeze only through a re-plan; vetoes and backlog are written at CONDENSE, after the rubric hash is verified.
 
 END_EDIT_PROTOCOL
 
@@ -126,7 +126,7 @@ END_DISTILL
 
 ## PRUNE
 
-When test LOC exceeds 90% of production LOC, at CONSOLIDATE, optimize the suite toward 30% with four treatments, applied to every test: REMOVE tests that mirror the implementation, duplicate another test or check something trivial; MERGE overlapping tests, and the many examples of one property into one table-driven check or one verification law; COMPACT setup, fixtures and helpers; ELEVATE the vital checks (CORE properties, observed failures, real-input oracles) to real-input contract tests. The pass improves everything measurable about the suite, not only its size: run time, duplication, flakiness, setup cost and the strength of each check. The only floor is protection: a test that is the sole checker of a rubric property or of a repair-ledger defect is kept or merged, never dropped; the pass stops at that floor, not at the first redundancy removed. Measure before and after (LOC, test count, suite time, coverage of rubric properties unchanged), record them and any floor reason under Budgets in `architecture.md`, and rerun the affected tests and `metrics`.
+When test LOC exceeds 90% of production LOC, at GATE's consolidation, optimize the suite toward 30% with four treatments, applied to every test: REMOVE tests that mirror the implementation, duplicate another test or check something trivial; MERGE overlapping tests, and the many examples of one property into one table-driven check or one verification law; COMPACT setup, fixtures and helpers; ELEVATE the vital checks (CORE properties, observed failures, real-input oracles) to real-input contract tests. The pass improves everything measurable about the suite, not only its size: run time, duplication, flakiness, setup cost and the strength of each check. The only floor is protection: a test that is the sole checker of a rubric property or of a repair-ledger defect is kept or merged, never dropped; the pass stops at that floor, not at the first redundancy removed. Measure before and after (LOC, test count, suite time, coverage of rubric properties unchanged), record them and any floor reason under Budgets in `architecture.md`, and rerun the affected tests and `metrics`.
 
 END_PRUNE
 

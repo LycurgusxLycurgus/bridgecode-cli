@@ -3,9 +3,9 @@
   "profile": "cheap",
   "source": {
     "package": "cheapGPT",
-    "version": "1.10.0",
-    "commit": "80c47fcd200faa974881ba39990af09b1cb83401",
-    "file": "profiles/roles.json"
+    "version": "1.10.4",
+    "commit": "22efe47a9d05eb6c1a99892257bc04d4b43899c3",
+    "file": "editions/<edition>/profiles/roles.json"
   },
   "editions": {
     "codex": {
