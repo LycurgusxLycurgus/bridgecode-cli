@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Bridgecode engine 4.6.4-exp: the fundamental flow and loop. Shots over the open criteria, goal runs by recorded run recipes,
+// Bridgecode engine 4.6.4-exp-build-11: the fundamental flow and loop. Shots over the open criteria, goal runs by recorded run recipes,
 // cheap checks guarding them, laws alone locked; enforces what code can compute and witnesses runs, verdicts, identities and the user's words.
 // Judgment stays with the agents; the user's decisions stay with the user.
 // Vendored from cLoop 1.2.0 (github.com/Lycvrgvs/cLoop, cloop.mjs at 585f9c7afe66d53f37c92a221562021883ae1066)
@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-export const VERSION = '4.6.4-exp';
+export const VERSION = '4.6.4-exp-build-11';
 const NATIVE = { codex: 'spawn_agent', claude: 'Agent tool', exp: 'Agent tool' };
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const sha256 = (x) => crypto.createHash('sha256').update(x).digest('hex');
@@ -264,7 +264,7 @@ export function parseVerdicts(text, ids, cites) { // → { v, fields, incomplete
   return out;
 }
 
-// ══ 4.6.4-exp: the fundamental flow (DEFINE → LOOP → GATE → ACCEPT) and loop (step back → build → cheap checks → goal run → ratchet) ══
+// ══ 4.6.4-exp-build-11: the fundamental flow (DEFINE → LOOP → GATE → ACCEPT) and loop (step back → build → cheap checks → goal run → ratchet) ══
 // Shots aim at all open criteria; each goal is shown by its goal run (a run recipe recorded at DEFINE); only laws get a check
 // written first and locked. Cheap checks guard the goal runs; what is established is not run again until a change touches it.
 // The expensive kit (reviewers, loop-breakers, EXPLORE, planner, full suite, e2e, prune, distill) by computed signal or at the gate.
@@ -410,7 +410,7 @@ function main(argv) {
     const live = fs.existsSync(TASKS) ? fs.readdirSync(TASKS).filter((d) => { try { const s = JSON.parse(fs.readFileSync(files(d).state, 'utf8')); return s.version === VERSION && !['DONE', 'STOPPED'].includes(s.state); } catch { return false; } }) : [];
     return live.length === 1 ? live[0] : null;
   }
-  function latestFinished(terminal) { // a refusal for no active task still names what just finished; the exit stays a refusal, so the app and the hook see no active task
+  function latestFinished(terminal) { // a refusal for no active task still names what just finished; the exit stays a refusal, so the hook sees no active task
     try {
       const done = fs.readdirSync(TASKS).map((d) => {
         try {

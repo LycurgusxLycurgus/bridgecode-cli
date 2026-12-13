@@ -1,7 +1,7 @@
 ---
 name: bridgecode
 description: Direct any coding task in this repository from goal to accepted result. Route the task, hold the rubric as the finish line, and run the work through the Bridgecode engine: shots aimed at every open criterion and built in one sitting, judged by goal runs of the real product, ratcheted on BEST; expensive tools only by computed signal or at the gate.
-version: 4.6.4-exp
+version: 4.6.4-exp-build-11
 ---
 
 # Bridgecode

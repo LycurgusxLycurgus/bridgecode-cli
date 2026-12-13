@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.6.4-exp-build-11 (iteration 11, experimental)
+
+- Route tracked tasks by whether the solution is known. DEFINE records goal recipes and laws. LOOP checks open criteria and saves verified progress before GATE and ACCEPT.
+- Record user decisions against a specific question and quoted reply.
+- Generate the README diagram from the engine flow command and check it before release.
+- Provide the tested CLI archive as a GitHub prerelease download.
+
 ## 4.6.1
 
 A simpler, faster flow: fewer states, no needless rounds of approval, and what is decidable is decided by code when it is deterministic and by an independent judge when it is not. The states are DEFINE, EXPLORE, ONESHOT, LOOP, GATE, ACCEPT, CONDENSE and REDEFINE. Adoption is the start of DEFINE on code without memory. BREAK becomes the second rung of LOOP. There is one GATE, with the consolidation inside it, in place of the pre-release gate, CONSOLIDATE and the release gate. The user's decisions live in REDEFINE and ACCEPT, and the new `redefine` card holds the planner's re-plan. The outcomes are PASS, ADVANCED, STALLED and REGRESSION, which reverts to BEST and counts as STALLED; BLOCKED is gone. A contradiction is a CONFLICT and goes straight to REDEFINE. The ladder has three rungs: the root's step back, the loop-breakers', and the re-plan. The second re-plan without progress stops the task.

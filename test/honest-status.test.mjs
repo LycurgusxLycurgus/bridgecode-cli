@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import test, { after, before } from "node:test";
@@ -29,9 +28,6 @@ const STEP = `
 - Next: check the sum
 `;
 
-// The two copies share the fixture's public key. Only the test holds the signing key.
-const keys = crypto.generateKeyPairSync("ed25519");
-
 function project(root) {
  const write = (file, text) => fs.writeFileSync(path.join(root, file), text);
  const record = "agentic/tasks/demo/state.json";
@@ -56,16 +52,6 @@ function project(root) {
   return text;
  };
  const reply = (n, decision, words) => {
-  // Match the app's receipt for the open question before recording the user's turn.
-  const { slug, questions } = state();
-  const q = questions.find(x => x.answer === null);
-  const binding = `question:${q.n}@${q.t}`, candidate = null, text = words.slice(0, 20000);
-  const payload = Buffer.from(JSON.stringify([slug, binding, candidate, text]));
-  const sig = crypto.sign(null, payload, keys.privateKey).toString("base64");
-  const digest = crypto.createHash("sha256").update(words).digest("hex").slice(0, 16);
-  const dir = path.join("temporary", slug, "receipts");
-  fs.mkdirSync(path.join(root, dir), { recursive: true });
-  write(path.join(dir, digest + ".json"), JSON.stringify({ task: slug, binding, candidate, text, sig }));
   ok("turn", words);
   ok("answer", "--q", String(n), decision, "--quote", words);
   return line();
@@ -80,7 +66,6 @@ before(async () => {
  const git = (...args) => execFileSync("git", args, { cwd: root });
  const { write, record, state, run, ok, line, step, reply } = project(root);
  fs.cpSync(path.join(PACKAGE_ROOT, "engine"), path.join(root, ".bridgecode/engine"), { recursive: true });
- write(".bridgecode/receipt-key.pem", keys.publicKey.export({ type: "spki", format: "pem" }));
  fs.mkdirSync(path.join(root, "agentic"));
  const empty = "TOKENS_USED: ~1\n## Goals\n## Drop\n## Vetoes\n## Backlog\n";
  write("agentic/rubric.md", empty);

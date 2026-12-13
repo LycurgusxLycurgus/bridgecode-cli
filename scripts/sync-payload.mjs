@@ -15,8 +15,12 @@ for(const id of EXTENSIONS)copies[rolesSource(id)]=rolesSource(id);
 for(const [ed,{instruction}]of Object.entries(EDITIONS))for(const f of [instruction,'README_HUMAN.txt'])copies[`editions/${ed}/${f}`]=`${ed}/${f}`;
 const missing=PAYLOAD_PATHS.filter(p=>!copies[p]),unexpected=Object.keys(copies).filter(p=>!PAYLOAD_PATHS.includes(p));
 if(missing.length||unexpected.length)throw new Error('Source and payload list differ. Missing: '+missing.join(', ')+' Unexpected: '+unexpected.join(', '));
-// Every card and core card in the source is in the payload list, so none is silently left out.
-for(const dir of ['cards','core'])for(const f of await readdir(path.join(source,'shared/engine',dir)))if(!copies[`engine/${dir}/${f}`])throw new Error(`Source has engine/${dir}/${f}, which the payload list (src/manifest.mjs) lacks`);
+// Every offline engine file must be represented in the release manifest.
+for(const f of await readdir(path.join(source,'shared/engine'),{recursive:true,withFileTypes:true})){
+  if(!f.isFile())continue;
+  const p=path.relative(path.join(source,'shared'),path.join(f.parentPath,f.name)).split(path.sep).join('/');
+  if(!copies[p])throw new Error(`Source has ${p}, which the payload list (src/manifest.mjs) lacks`);
+}
 for(const [p,s]of Object.entries(copies)){await mkdir(path.dirname(path.join(root,p)),{recursive:true});await writeFile(path.join(root,p),await readFile(path.join(source,s)));}
 async function walk(dir){const out=[];for(const e of await readdir(path.join(root,dir),{withFileTypes:true}).catch(()=>[])){const p=dir+'/'+e.name;if(e.isDirectory())out.push(...await walk(p));else out.push(p);}return out;}
 const removed=[];

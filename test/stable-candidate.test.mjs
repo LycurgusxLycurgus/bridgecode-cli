@@ -211,33 +211,12 @@ for (const [label, edition, extensions] of [
  });
 }
 
-test("G20.C5 status shows the planner spawn override, plain calls print it and app calls stay native", async t => {
+test("G20.C5 status and call show the planner spawn override", async t => {
  const { write, ok } = await project(t);
- // BridgecodeSpine decodes the last output line as EngineCall. Probe before
- // overriding the planner so a broken override cannot select its own expectation.
- const dispatch = output => {
-  const line = output.trim().split(/\r?\n/).at(-1);
-  if (!line.startsWith("{")) return null;
-  const record = JSON.parse(line);
-  for (const key of ["call", "role", "packet", "return", "model", "effort", "commit"]) {
-   assert.equal(typeof record[key], "string", line);
-  }
-  assert.ok(record.worktree === null || typeof record.worktree === "string", line);
-  return record;
- };
- const native = dispatch(ok("call", "planner"));
  write(".bridgecode/roles.override.json", JSON.stringify({ planner: { model: "gpt-6.1-sol", effort: "medium", spawn: "codex exec" } }));
  const status = ok("status");
  const call = ok("call", "planner");
- if (native) {
-  const record = dispatch(call);
-  assert.ok(record, call);
-  assert.equal(record.call, /call (\w+) \(planner\)/.exec(call)[1]);
-  assert.equal(record.role, "planner");
-  assert.doesNotMatch(call, /^spawn:/m);
- } else {
-  assert.match(call, /^spawn: .*\bcodex exec\b/m);
- }
+ assert.match(call, /^spawn: .*\bcodex exec\b/m);
  assert.match(status, /planner: .*via codex exec/);
 });
 

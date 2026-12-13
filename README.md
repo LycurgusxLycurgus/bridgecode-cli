@@ -1,8 +1,8 @@
-# Bridgecode 4.6.1
+# Bridgecode 4.6.4-exp-build-11
 
-Bridgecode is a harness director for terminal coding agents. It routes each task, holds a frozen finish line, and directs the root agent and its delegates through an engine that enforces the method. The root reads one policy (the generalist); the engine (`node .bridgecode/engine/engine.mjs`) holds the task's state, hands out the card for each step, runs the commands that count as evidence, and refuses any transition whose conditions are not met, naming the command that meets them. A rubric of single-property criteria is the finish line. When a problem resists repair, the ladder moves the task to a bigger step back instead of another round of the same.
+**Experimental prerelease, iteration 11.** Bridgecode directs Codex and Claude Code through a task from goal definition to acceptance. The engine records commands, evidence and decisions. Specialists load on demand. The CLI requires Node.js 22+ and Git and adds no runtime dependencies to your project.
 
-Every role is the root model by default. Optional cheapGPT and cLoop extensions change who runs a role, never how the work flows. `@bridgecode/cli` installs it into a project with Node 22+, git and no runtime dependencies; it never adds dependencies or lockfiles to your project. The short human guide is installed as `README_HUMAN.txt`.
+[Download the tested tarball](https://github.com/LycurgusxLycurgus/bridgecode-cli/releases/download/v4.6.4-exp-build-11/bridgecode-cli-4.6.4-exp-build-11.tgz) or clone the matching tag below. To use the archive, extract it with `tar -xzf bridgecode-cli-4.6.4-exp-build-11.tgz` in an empty directory and use the absolute path of the extracted `package` directory wherever the guide says `<clone>`. Keep that directory in place for hooks.
 
 ## For agents: install
 
@@ -11,7 +11,7 @@ Read this README completely and inspect the target project before acting. Instal
 **1. Install from GitHub.** Bridgecode 4.6 is installed from a clone of this repository. npm holds `@bridgecode/cli` up to 4.3.2 as a record; 4.6 and later are not published there.
 
 ```sh
-git clone --branch v4.6.1 --depth 1 https://github.com/LycurgusxLycurgus/bridgecode-cli.git <clone>
+git clone --branch v4.6.4-exp-build-11 --depth 1 https://github.com/LycurgusxLycurgus/bridgecode-cli.git <clone>
 cd <the target project>
 node <clone>/bin/bridgecode.mjs install --project . --edition codex --dry-run
 node <clone>/bin/bridgecode.mjs install --project . --edition codex
@@ -76,78 +76,49 @@ node <clone>/bin/bridgecode.mjs doctor --project .
 
 `update` keeps the installed edition and extensions. `--extension` on `update` replaces the extension set and `--no-extensions` clears it. Changing the edition is an uninstall and a fresh install (`uninstall`, then `install --edition …`); both preserve `agentic/`.
 
-Updating from 4.1.0, 4.3.0, 4.3.1, 4.3.2 or 4.6.0 is supported, including exact unmarked 4.1 and 4.3.x cores (4.5.x was never released). A 4.3.x installation is the codex edition: `update` replaces its core, retires the old specialists, and removes any 4.3 `--instruction-files` bootstrap. To move a 4.3.x project to Claude Code, run `uninstall` with this release, then `install --edition claude` or `--edition exp`. Recognized repository rules in `AGENTS.md` move into `agentic/architecture.md` byte for byte, binding and flagged unverified; an existing `architecture.md` is preserved byte for byte, and the agent restructures it into the 4.6 template at its first task (the adoption in DEFINE). A task that a 4.6.0 engine started is refused by the 4.6.1 engine: finish it before updating, or `clean --force` it and start again.
+Finish active tasks before changing versions. For an archive installation, keep the CLI at its original path and use the new version for both update and doctor.
 
 ## The flow
 
-Each request is routed once. DIRECT (an edit and its affected check) and ASSESS (a read-only judgment) use no engine. FOCUSED and FULL tasks start with `engine.mjs init` on a branch `bc/<slug>`, with their record in `agentic/tasks/<slug>/` and their evidence in `temporary/<slug>/`. Every task starts at DEFINE; on code without memory, DEFINE begins with the adoption, which runs a baseline and reverse-derives the rubric, spec and architecture from what exists. FOCUSED tasks (known mechanics) build in tiny loops in the target layout, each mini-reviewed by the root from its real runs. FULL tasks (unknown mechanics) start with one single-file one-shot of every criterion, which passes when every CORE criterion works, then one next-shot loop that repairs it and moves it into the layout, judged on every required criterion; fresh reviewers judge, with a plan review on existing code and EXPLORE when the shape is unclear. Every working state but ACCEPT opens with PREVENT: the step back the engine names (full at DEFINE, small in EXPLORE and the one-shot, tiny or small for a loop by route, the loop-breakers' at the second rung, tiny at GATE and CONDENSE, the re-plan at REDEFINE), then the one-block, the next action written whole on the board. The engine refuses each working state's first work command (a run, a call, a judgment) until its prevent is recorded, and checks it again at the exit; a full step back and its block carry into the next state when nothing was judged in between.
+ASSESS handles read-only requests. DIRECT handles a known solution that fits one shot with an existing recipe. For tracked work, choose KNOWN_SOLUTION or UNKNOWN_SOLUTION. Define a recipe for each goal and record how to check each law. Each shot targets open criteria, starting with CORE. The ratchet saves verified progress. Acceptance requires the user's decision.
 
-Every criterion is classed once at DEFINE: CORE, NON-CORE (required), Backlog (never blocks) or Drop (never judged again). A required criterion is decidable: a run or a deterministic check gives every judge the same verdict. The rubric leaves DEFINE as a draft: each change while building is recorded with `draft "<reason>"`, and the engine freezes it once every required CORE criterion is established; after that a typo goes through `amend` and any other change through a re-plan, and ACCEPT shows the finish-line diff against the first draft. There is one features stage: CORE criteria come first in every build step. One GATE judges everything with an end-to-end run and the full suite, with the consolidation (subtract, prune, prevent) inside it: changes to the code, not the required behaviour. ACCEPT takes the user's answer and CONDENSE writes memory. Each judging settles to one outcome: **PASS**, **ADVANCED**, **STALLED** or **REGRESSION** (reverts to BEST and counts as STALLED), and the outcome moves the rung; a contradiction between a criterion, a test, a real input or a decision is a CONFLICT and goes to REDEFINE, where the planner re-plans and the user decides.
+Run `node .bridgecode/engine/engine.mjs flow` to see this diagram.
 
-This diagram and the ladder table are generated from `engine/flow.json` (`node tools/flow-diagram.mjs`); a test fails when they drift.
+<!-- flow:start -->
+```text
+THE FUNDAMENTAL FLOW
 
-<!-- flow:start (generated from engine/flow.json by tools/flow-diagram.mjs; do not edit) -->
-```mermaid
-flowchart LR
-  DEFINE --> EXPLORE
-  DEFINE --> ONESHOT
-  DEFINE --> LOOP
-  DEFINE --> REDEFINE
-  EXPLORE --> LOOP
-  EXPLORE --> REDEFINE
-  EXPLORE --> STOPPED
-  ONESHOT --> LOOP
-  ONESHOT --> EXPLORE
-  ONESHOT --> REDEFINE
-  ONESHOT --> STOPPED
-  LOOP --> LOOP
-  LOOP --> GATE
-  LOOP --> REDEFINE
-  LOOP --> STOPPED
-  GATE --> ACCEPT
-  GATE --> LOOP
-  GATE --> GATE
-  GATE --> REDEFINE
-  GATE --> STOPPED
-  ACCEPT --> CONDENSE
-  ACCEPT --> REDEFINE
-  CONDENSE --> DONE
-  REDEFINE --> DEFINE
-  REDEFINE --> EXPLORE
-  REDEFINE --> LOOP
-  REDEFINE --> STOPPED
-  subgraph ladder [the ladder: rungs and the state each leads to]
-    direction LR
-    first["first (LOOP)"]
-    full["full (LOOP)"]
-    redefine["redefine (REDEFINE)"]
-    first -->|3rd ADVANCED, 2nd STALLED| full
-    full -->|ADVANCED| first
-    full -->|2nd STALLED| redefine
-    redefine -->|ADVANCED| first
-    full -->|PASS| first
-    redefine -->|PASS| first
-    conflict((CONFLICT)) --> redefine
-    redefine -->|2nd re-plan without progress| STOPPED
-  end
+    ROUTE  BRIDGECODE: <ASSESS|DIRECT|KNOWN_SOLUTION|UNKNOWN_SOLUTION> — <reason>
+      ├─ no change ──────────────────────────▶ ASSESS: step back, judge with evidence
+      ├─ KNOWN, one shot, recipe exists ─────▶ DIRECT: the loop once, no task record
+      └─ otherwise ─▶ DEFINE ─▶ LOOP (shot × N) ─▶ GATE ─▶ ACCEPT ─▶ DONE
+                        ▲         │  ▲              │        │
+                        │         │  └─ fix, gate ◀─┘        │ no → LOOP
+                        │         ▼     again (smaller)      │
+                        │       DEBUG (any failure; a user's report)
+                        └── REDEFINE (a conflict or a forced re-plan; the user decides) · STOPPED
+
+THE FUNDAMENTAL LOOP: step back → build → cheap checks → goal run → ratchet
+
+    STEP BACK (full) + ONE-BLOCK
+      shot (aimed at every open criterion, CORE first)
+      ─▶ build all or almost all in one sitting
+      ─▶ run: typecheck/lint → affected existing tests → the locked law checks
+      ─▶ run --goal: the recipes of the goals due; judge the named fields
+      ─▶ ratchet: commit what is MET, BEST moves (--partial keeps what is MET)
+      ─▶ a failure: STEP BACK (full) ─▶ the debug sub-loop ─▶ rerun only what failed or what the fix touched
+
+Transitions: DEFINE→LOOP (rubric parses, a recipe per goal, laws locked) · LOOP→GATE (nothing required open) · GATE→LOOP (a failure, or a criterion reopened) · GATE→ACCEPT (the gate complete) · ACCEPT→DONE (the user's yes) · ACCEPT→LOOP · any→REDEFINE (--why) · REDEFINE→DEFINE|LOOP (the user's decision) · →STOPPED (the user's yes to stopping).
 ```
-
-| Rung | State and what happens | ADVANCED | STALLED |
-| --- | --- | --- | --- |
-| `first` | LOOP: R1: your step back (tiny on FOCUSED, small on FULL) and one-block, then a loop | 3rd → `full` | 2nd → `full` |
-| `full` | LOOP: R2: the loop-breakers' full step backs from scratch, each building one fix; the root merges | 1st → `first` | 2nd → `redefine` |
-| `redefine` | REDEFINE: R3: the planner's re-plan as one block, then the user's one decision | 1st → `first` | stays |
-
-PASS returns to `first`; a REGRESSION reverts to BEST and counts as STALLED; CONFLICT goes to `redefine`; the 2nd re-plan without progress stops the task. Outcomes are counted per rung since the last PASS or rung change; the cell names which outcome of that kind moves the rung.
 <!-- flow:end -->
 
 ## What is installed
 
 | Path | Owner | Content |
 | --- | --- | --- |
-| `AGENTS.md` (codex) or `CLAUDE.md` (claude, exp) | Package core between `bridgecode:managed` markers; everything outside is yours | The generalist: the flow, the engine's commands, the index of cards and specialists, the four core cards inline, roles and invocation, memory, laws, vetoes and signals |
-| `bridgecode/*.md` | Package | 12 specialists, loaded on their trigger: best-agent, bertram-gilfoyle (anti-over-engineering), tony-stark (auto-llm-engineering), signal, taste, design, writing, copywriting, imagegen, monoprompting, distillation, memory |
-| `.bridgecode/engine/` | Package | `engine.mjs`, `flow.json`, `triggers.json`, 23 step cards and the 4 core cards |
+| `AGENTS.md` or `CLAUDE.md` | Package between managed markers | Edition policy and invocation instructions |
+| `bridgecode/*.md` | Package | Specialist guides and default practices |
+| `.bridgecode/engine/` | Package | `engine.mjs` and task cards |
 | `.bridgecode/engine/roles.json` | Written by the CLI on every install and update; not owned | The resolved role rows and turn lines of the active extensions |
 | `README_HUMAN.txt` | Package | The human guide for the edition |
 | `.codex/hooks.json` + `.codex/hooks/bridgecode-turn.mjs` (codex) | Bridgecode entries only | UserPromptSubmit reminder; SessionStart `compact` restores the policy |
@@ -155,9 +126,7 @@ PASS returns to `first`; a REGRESSION reverts to BEST and counts as STALLED; CON
 | `.bridgecode/installation.json` | Package | Edition, extensions, owned files and hashes, hook entries, permission ownership |
 | `agentic/` (memory, `default-styles.md`, `tasks/`), `temporary/`, `.bridgecode/metrics.json`, `config.json`, `reports/`, `.bridgecode/git` (only when `.git` refuses writes) | Project | Memory, task records, evidence, metrics cache, metrics configuration and field reports; never owned, never overwritten |
 
-Every turn, the hook passes the user's prompt to the engine (`turn`), which records it in the active task's log, and adds a reminder of up to 2,000 characters: the task's status line (route, state, rung, last outcome, criteria counts, bound cards and specialists), each active extension's turn line and any crossed budget. A user's decision is one yes/no question (`question --yes <word> --no <word>`); `answer` takes no text and reads the user's reply from the prompts the hook recorded after the question, so an agent cannot take a refusal for approval. The hook also passes the session's permission mode; in plan mode the engine refuses a writing delegate call. Hook registration proves configuration, not live delivery or model compliance. The exp edition never writes Bridgecode text into `AGENTS.md`, because the Codex sessions it launches would load it as their own policy; doctor reports one found there.
-
-Delegates need Git writes: a branch, a linked worktree, a commit in it. `init` probes exactly those, and so does a failed worktree mid-task. When `.git` refuses them (a read-only or sandboxed checkout), the task moves to a separate store, `.bridgecode/git`, seeded from the checkout's history (its branch, or a linked worktree's); `.git` is only read, Git's own diagnostic is printed, and the root, the delegates and the runs all resolve the store (`engine.mjs git <args>` for the root's own Git commands; the status line shows it). When neither can be written, the engine says so with both diagnostics and the command to run again, and the task record stays as it was.
+The prompt hook passes user input to the engine and returns a reminder. To record a decision, the agent identifies the question and quotes the reply. Doctor checks hook configuration. Verify delivery in a live session.
 
 Bridgecode records whether it added `Bash(codex exec:*)` or found it, and removes it only when it added it and no active extension needs it.
 
@@ -174,7 +143,7 @@ The CLI (`node <clone>/bin/bridgecode.mjs <command> --project <path>`):
 | `metrics [--json]` | Test LOC ÷ production LOC (non-blank lines of git-tracked files), approximate tokens of the rubric, spec and architecture, criteria per goal and tag, alert bands (tests 60–90%, architecture or spec 18k–30k tokens) and crossed thresholds (tests > 90%: prune toward 30%; architecture or spec > 30k tokens: distill toward 9k); writes `.bridgecode/metrics.json` for the hook and each memory file's `TOKENS_USED` line. `.bridgecode/config.json` may set `tests` and `exclude` glob lists |
 | `recover` | Rolls back an interrupted transaction from its journal |
 
-The engine is the agent's tool, not the user's: `node .bridgecode/engine/engine.mjs status` shows the active task's state, its cards and what each exit needs, and `check` validates `flow.json`, the cards and the triggers. The generalist lists its commands.
+Run `node .bridgecode/engine/engine.mjs status` for the active task or `node .bridgecode/engine/engine.mjs help` for command syntax.
 
 ## Verification and recovery
 
@@ -182,20 +151,15 @@ Dry-run verifies canonical payload checksums, complete ownership metadata, marke
 
 Writes use a journal, precondition checks and per-file atomic replacement; multi-file writes are not filesystem-atomic. A detected failure rolls back; if recovery cannot finish safely, the journal and original bytes stay in `.bridgecode/transaction.json`. After confirming no transaction owner is running, run `node <clone>/bin/bridgecode.mjs recover --project .`, then doctor with the same clone. Absolute hook command paths bind installations to their location; moving a project or the clone requires reinstalling the hooks.
 
-A task record is checked the same way: the engine refuses to act on a `state.json` that no longer matches the last record in `log.jsonl`, and `engine.mjs recover --task <slug>` rebuilds it from the log.
-
 ## Development and release
 
-The authoring workspace holds three folders beside this package: `../build/` (the generalist source `generalist.src.md`, `gen.mjs` and `human.mjs`), `../condensation/` (the generated, locally usable output: `shared/bridgecode/` specialists, `shared/engine/`, `roles/`, and each edition's instruction file and human guide), and this package. Edit the sources, run `node ../build/gen.mjs` and `node ../build/human.mjs`, then:
+From the repository root, run
 
 ```sh
-npm run sync:payload
 npm run build:manifest
+node tools/flow-diagram.mjs --check
 npm test
 npm run test:release -- --output release
-node tools/flow-diagram.mjs --check
 ```
 
-The three generalists must stay identical outside their edition line and invocation paragraph, and each core card must be inlined verbatim; tests enforce both. The engine tests walk scripted tasks in disposable git repositories, assert every guard's refusal once and walk its pass. The release test packs once, installs that exact artifact into a disposable host, runs its CLI in a disposable repository for every edition, checks the allowlist and removes its fixtures. A release is a `v<version>` tag matching `package.json` and a GitHub release carrying the tested tarball. Every release ships trusted migration snapshots (`legacy/*.json`) for the versions it updates from.
-
-This repository develops Bridgecode with Bridgecode: its own `agentic/` follows the memory templates and passes the shape check.
+After changing the engine flow, run `node tools/flow-diagram.mjs` to refresh the diagram. The release test packs once and tests the archive in disposable projects. A matching `v<version>` tag triggers the GitHub workflow, which attaches that tested archive to the prerelease.

@@ -1,6 +1,6 @@
 {
   "package": "@bridgecode/cli",
-  "version": "4.6.4-exp",
+  "version": "4.6.4-exp-build-11",
   "schemaVersion": 3,
   "files": {
     "bridgecode/bertram-gilfoyle.md": "1c9fc729f12ea296c62160d9480dcd01f436722b1da5954990863185d8bf3f3d",
@@ -16,7 +16,7 @@
     "bridgecode/copywriting.md": "2eb32824792b4d4033c0c6c201a539cbcb8f2715b734c10fb6a2c4c2f95597b2",
     "bridgecode/design.md": "7962cc99f8b4be174f473d5b0dac216a51cc6425b9c30fa82584f8dc2ce23628",
     "bridgecode/imagegen.md": "2a6b761aaa4868347238609044fe4285f3945ad5c5003786bd3004d889f393bc",
-    "engine/engine.mjs": "9a1d823ec93a0652876605880bd32b486864958fc405ffa57a59274cbf789212",
+    "engine/engine.mjs": "17b30813bb5e54de97d03f906f9f8986a5780ee565450a6cb3183eae1087cff1",
     "engine/cards/flow.md": "ccc217d67b9653104d52fa63977abe19fcb95e8f5e566c09f4f85f852e782ca9",
     "engine/cards/define.md": "d437f0d683c86403a87897e937fcdea2d8dad36e61e08a209cda2f916b5d0694",
     "engine/cards/loop.md": "74c1272208f4765bb23bd8bd0623ea94805e78a53561abebd774ad81a7769224",
@@ -35,12 +35,12 @@
     "roles/cheapgpt-cheap-100.json": "32e890ade4285d8d27776b80184c5d7cde1f7d204b02b624d7a79c0e92d2b804",
     "roles/cloop-town.json": "0fbde096c5bec6bfb12f86ffaec0a45b3c271353c2e632fa343c7806d2edec62",
     "roles/cloop-high.json": "914206fed22e82493121926dd4095b1b416ae4903f433213139f29cf1a925325",
-    "editions/codex/AGENTS.md": "46083e14943e898475b7aa70f62edd2a5641e7515e2c3d9e3e42567bb4d38f43",
-    "editions/codex/README_HUMAN.txt": "412e08abc17540b3375248f2ad91bb10c8646f62d42242e7f6467782f81235d6",
-    "editions/claude/CLAUDE.md": "f60daa88c129537d5f15cd8013bf121e0407f4d02e107dd842b2bfe018adda50",
-    "editions/claude/README_HUMAN.txt": "2f2d780895da31e5f9845d1b99db1ca10fb9c633fa989cc149a55faf457d7a3e",
-    "editions/exp/CLAUDE.md": "295499f0958e43ede80f975ef3e6185c54a1ef0caecc202ab3c49c423b54accb",
-    "editions/exp/README_HUMAN.txt": "ad8902093e8601f7cd08b55d8f39368882c6b11a1bb037cc828ee73eed07b525"
+    "editions/codex/AGENTS.md": "52734d8bb89f579f819317e08cdc70da6467ea09dfbb7adbe7fe8d3fdf23cea6",
+    "editions/codex/README_HUMAN.txt": "7105954f8efd9c73b23a72eb0a0d0eb26686ff40c22b8f8981cb9fb0da809899",
+    "editions/claude/CLAUDE.md": "7db9f3dbedc94e121c23405fef794c32467dcac382b6bd427d96a3d509de0f78",
+    "editions/claude/README_HUMAN.txt": "2f2f283fcaeeebf414e8e37a52df54fdc04f33a32ba5e1004e8f305b7104a8cd",
+    "editions/exp/CLAUDE.md": "2db32bf200a96eb2740bce4108050eabc09d61f89eb2f0577a401a93ea2ca093",
+    "editions/exp/README_HUMAN.txt": "22be434c60101009506a94b6fffb155ff579483be924302d07a1d54a009e0459"
   },
   "hookHash": "b305b287e7f354c19a454f6e877a5d4f20df35942565eb79d949b3f7eccbb017"
 }

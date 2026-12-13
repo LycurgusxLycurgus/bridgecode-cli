@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import crypto from "node:crypto"; // the app overlay's fixture signs prompts with it
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

@@ -2,26 +2,48 @@ name: Release
 
 on:
   push:
-    tags:
-      - "v*"
+    tags: ["v*"]
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release:
+    if: github.event.deleted == false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - name: Match tag to package version
-        run: node --input-type=module -e "import fs from 'node:fs'; const p=JSON.parse(fs.readFileSync('package.json')); if(process.env.GITHUB_REF_NAME !== 'v'+p.version) throw new Error('Tag/version mismatch');"
+        run: test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
       - run: npm run build:manifest
+      - run: node tools/flow-diagram.mjs --check
       - run: npm test
       - run: npm run test:release -- --output release
-      - name: Attach the tested tarball to the release
+      - name: Publish the verified archive as a GitHub prerelease
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" "release/bridgecode-cli-$(node -p 'require("./package.json").version').tgz" --clobber
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          asset="bridgecode-cli-${tag#v}.tgz"
+          test -s "release/$asset"
+          if ! gh release view "$tag" >/dev/null; then
+            gh release create "$tag" --verify-tag --prerelease --title "Bridgecode ${tag#v}" --generate-notes
+          fi
+          test "$(gh release view "$tag" --json isPrerelease,isDraft --jq '.isPrerelease and (.isDraft | not)')" = true
+          names=$(gh release view "$tag" --json assets --jq '.assets[].name')
+          if ! grep -Fxq "$asset" <<< "$names"; then
+            gh release upload "$tag" "release/$asset"
+          fi
+          gh release download "$tag" --pattern "$asset" --dir "$RUNNER_TEMP"
+          cmp "release/$asset" "$RUNNER_TEMP/$asset"

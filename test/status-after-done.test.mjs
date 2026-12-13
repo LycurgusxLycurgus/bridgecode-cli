@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { fixture, PACKAGE_ROOT } from "./helpers.mjs";
 
-// G19.C4: with no active task, the refusal names the last finished task; it stays a refusal, which the app and the hook read as no task.
+// G19.C4: with no active task, the refusal names the last finished task; it stays a refusal, which the hook reads as no task.
 test("G19.C4 the no-active-task refusal names the last finished task", async (t) => {
   const root = await fixture(t, "bc-status-after-done-");
   fs.cpSync(path.join(PACKAGE_ROOT, "engine"), path.join(root, ".bridgecode/engine"), { recursive: true });

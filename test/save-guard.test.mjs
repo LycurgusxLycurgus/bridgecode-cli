@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import crypto from "node:crypto";
 import { once } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
@@ -150,17 +149,9 @@ test("G21.C2 REDEFINE remains available while DEFINE owes a step back", async t 
 });
 
 test("G21.C2 STOPPED remains available with the user's yes while a step back is owed", async t => {
- const { root, write, ok, state } = await project(t);
+ const { root, ok, state } = await project(t);
  ok("question", "--kind", "stop", "Stop this task?");
- const { slug, questions: [q] } = state();
- const keys = crypto.generateKeyPairSync("ed25519");
- write(".bridgecode/receipt-key.pem", keys.publicKey.export({ type: "spki", format: "pem" }));
- const binding = `question:${q.n}@${q.t}`, text = "yes, stop this task", candidate = null;
- const sig = crypto.sign(null, Buffer.from(JSON.stringify([slug, binding, candidate, text])), keys.privateKey).toString("base64");
- const digest = crypto.createHash("sha256").update(text).digest("hex").slice(0, 16);
- const dir = path.join("temporary", slug, "receipts");
- fs.mkdirSync(path.join(root, dir), { recursive: true });
- write(path.join(dir, digest + ".json"), JSON.stringify({ task: slug, binding, candidate, text, sig }));
+ const q = state().questions[0], text = "yes, stop this task";
  const turn = spawnSync(process.execPath, [".bridgecode/engine/engine.mjs", "turn"], { cwd: root, encoding: "utf8", input: text });
  assert.equal(turn.status, 0, turn.stderr);
  ok("answer", "--q", String(q.n), "yes", "--quote", text);

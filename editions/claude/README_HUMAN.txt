@@ -1,11 +1,11 @@
-BRIDGECODE 4.6.4-exp — QUICK GUIDE — claude edition (Claude Code, CLAUDE.md)
+BRIDGECODE 4.6.4-exp-build-11 — QUICK GUIDE — claude edition (Claude Code, CLAUDE.md)
 
 Tell your agent the outcome you want. Bridgecode picks one of four routes and states it on the first line of its reply:
 
   ASSESS            a review or an analysis: a judgment with evidence, no changes.
   DIRECT            a known change whose check already exists: the change and one real run, nothing else.
   KNOWN_SOLUTION    a task whose way of doing each feature is already known: built and judged through the engine.
-  UNKNOWN_SOLUTION  anything uncertain, unfamiliar or driven by model output: built first in a familiar form, then moved into place under the same checks.
+  UNKNOWN_SOLUTION  anything uncertain, unfamiliar or driven by model output: built in place when the target is familiar. For an unfamiliar target the builder first works in a familiar form, then translates it under the same checks.
 
 THE ENGINE
 
