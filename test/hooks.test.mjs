@@ -25,7 +25,8 @@ test(`${edition} hook with ${extensions.length?extensions.join("+"):"no extensio
  assert.equal(heart.hookEventName,"UserPromptSubmit");
  assert.ok(heart.additionalContext.length<=2000,`${heart.additionalContext.length} characters`);
  for(const anchor of ["BRIDGECODE: <ASSESS|DIRECT|KNOWN_SOLUTION|UNKNOWN_SOLUTION>","node .bridgecode/engine/engine.mjs","never route around it","never edit agentic/tasks/ by hand","step back"])assert.ok(heart.additionalContext.includes(anchor),anchor);
- assert.match(heart.additionalContext,/Active task: .*BRIDGECODE demo \(4\.6\.4-exp\): KNOWN_SOLUTION · DEFINE/);
+ const {version}=JSON.parse(await readFile(path.join(PACKAGE_ROOT,"package.json"),"utf8"));
+ assert.equal(heart.additionalContext.match(/Active task: .*BRIDGECODE demo \(([^)]+)\): KNOWN_SOLUTION · DEFINE/)?.[1],version);
  const log=(await readFile(path.join(root,"agentic/tasks/demo/log.jsonl"),"utf8")).trim().split("\n").map(l=>JSON.parse(l));
  assert.ok(log.some(l=>l.ev==="prompt"&&l.text==="yes, keep the CSV format"&&l.digest),"the prompt is in the task's log");
  const state=JSON.parse(await readFile(path.join(root,".bridgecode/installation.json"),"utf8"));
