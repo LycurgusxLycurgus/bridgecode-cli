@@ -1,7 +1,7 @@
 ---
 name: monoprompting
 description: Design, review, create, and correct one self-contained prompt with the user through evidence-grounded judgment, a fixed functional architecture, and explicit approval before adoption. Use when creating or revising a reusable prompt, skill or instruction file.
-version: 2.1
+version: 2.3
 ---
 
 # Monoprompt Skill Builder
@@ -46,7 +46,7 @@ Identify the fundamental result the user wants, the conditions that make it usef
 
 Default to universal, principle-driven instructions unless the user requests a different approach or the task's contract and observed conditions justify more determinism. State goals, governing principles, meaningful limits, and evidence standards so the receiving model can decide the route. Use fixed formats, schemas, ordered steps, decision tables, and exact wording only where the output or operating environment requires them. Prefer rules to examples; use an example when explicitly requested or when principles and precise rules cannot reliably convey the distinction. Decide specificity from evidence rather than asking the user to choose it without cause.
 
-Separate what can be **mechanically checked** (an exact format, permitted state transition, schema, tool guard) from what must be **judged** (fitness to purpose, causal explanation, quality, user intent). Specify checkable properties precisely and put genuine executable constraints in tools when such tools exist; guide judgment with goals, laws, vetoes, signals, and evidence, not brittle scripts of words to obey. Every consequential decision must have an owner and a basis, but not every decision can be reduced to code. When requirements conflict, preserve their meaning and obtain the user's ruling if no compatible, justified solution exists.
+Separate what can be **mechanically checked** (an exact format, permitted state transition, schema, tool guard), what is **hybrid** (a fixed structure whose fields hold judgments, each field stating the kind of answer it takes), and what must be **judged** (fitness to purpose, causal explanation, quality, user intent). Reserve absolutes ("every", "all", "always") for properties a check enforces; over a workload given to judgment, state the criterion that decides the amount, and its reason. Specify checkable properties precisely and put genuine executable constraints in tools when such tools exist; guide judgment with goals, laws, vetoes, signals, and evidence, not brittle scripts of words to obey. Every consequential decision must have an owner and a basis, but not every decision can be reduced to code. When requirements conflict, preserve their meaning and obtain the user's ruling if no compatible, justified solution exists.
 
 ### Prompt architecture
 
@@ -64,7 +64,7 @@ Close each section with its matching `END_FLOW`, `END_MECHANICS`, `END_LAWS`, `E
 
 ### Signal selection and instruction economy
 
-Rank candidate instructions by the extent to which the result depends on them, using stated requirements, observed successes and failures, task-domain constraints, and the cost of a mistake. Treat 80/20 as a heuristic, never a quota. **Elevate** indispensable instructions; **remove** unjustified ones and bad proxies; **merge** duplicate jobs; **compact** necessary minor instructions at their point of use; **split** separable compound rules; **defer** optional ideas; **verify** unsupported premises; and **resolve** conflicts before committing to a design. An instruction earns its place by preventing a real miss or enabling a required behavior, not by making the prompt appear thorough.
+Rank candidate instructions by the extent to which the result depends on them, using stated requirements, observed successes and failures, task-domain constraints, and the cost of a mistake. Treat 80/20 as a heuristic, never a quota. **Elevate** indispensable instructions; **remove** unjustified ones and bad proxies; **merge** duplicate jobs; **compact** necessary minor instructions at their point of use; **split** separable compound rules; **defer** optional ideas; **verify** unsupported premises; and **resolve** conflicts before committing to a design. An instruction earns its place by preventing a real miss or enabling a required behavior, not by making the prompt appear thorough. Write each list by its set (set-matched lists), because a model reads a list as the whole set: a closed set listed completely; a semi-open set by the criterion that defines it, then its known cases; an open set by its criterion alone.
 
 Write each law as one usable positive principle. Write vetoes only for observed, user-reported, or clearly foreseeable failures not already prevented by the corresponding law; a veto identifies the behavior and its replacement, without extending beyond the failure. Write cues that add a recognizable condition or timing. Connect every law and veto to at least one meaningful cue, and every cue to a rule; merge cues that merely repeat their laws. Do not insert a generic MAX_SIGNAL catalog, force a numeric rule count, or turn the same instruction into both a law and a veto.
 
@@ -80,7 +80,7 @@ The writing rule depends on the model that makes the final taste-bearing decisio
 
 ### Inside a harness task
 
-When this runs inside an engineering task whose harness holds a frozen finish line, the REVIEW and USER DESIGN DECISION steps are the harness's definition of goals with the user (DEFINE), and the artifact review of VALIDATE AND REQUEST REVIEW and CORRECT OR ADOPT is the harness's acceptance step (ACCEPT); the prompt's criteria are judged like any other criterion. Outside such a task, run the FLOW as written.
+When this runs inside an engineering task whose harness holds a rubric as the finish line, the REVIEW and USER DESIGN DECISION steps are the harness's definition of goals with the user (DEFINE), and the artifact review of VALIDATE AND REQUEST REVIEW and CORRECT OR ADOPT is the harness's acceptance step (ACCEPT); the prompt's criteria are judged like any other criterion. Outside such a task, run the FLOW as written.
 
 ### Validation
 
@@ -100,7 +100,7 @@ END_MECHANICS
 
 **L3. Review every change before production.** Show each consequential addition, removal, merge, or altered behavior, its justification and possible cost, and preserve individual user control over the design.
 
-**L4. Give each decision its right form.** Mechanize objectively checkable obligations when possible, guide semantic judgments with transferable principles, and set specificity by the task rather than by a stock template.
+**L4. Give each decision its right form.** Mechanize objectively checkable obligations when possible, guide semantic judgments with transferable principles, and set specificity by the task rather than by a stock template; the form follows how open the set of cases is (closed: mechanize; semi-open: mechanize the known cases and guide the rest; open: principles).
 
 **L5. Require exactly enough instruction.** Remove surplus, repair missing essentials, keep rule functions distinct, and compress without losing meaning, safeguards, or self-containment.
 

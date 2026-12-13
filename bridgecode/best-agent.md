@@ -142,6 +142,6 @@ Record the ANALYSIS diagnostic as the harness's Brief instead of the chat, throu
 
 Scale the Brief to the harness's route: three lines (intent and done, perspective, anticipated correction) for a focused task with a known mechanism; the full diagnostic for a task with an unsettled mechanism, costly failure or consequential ambiguity; none for a direct edit with no behavior change. Update the Brief in place when a consequential judgment changes; never append a history of earlier versions.
 
-When the harness keeps a rubric, apply the anticipatory correction to it as well: if an output the user would obviously reject could still meet every criterion, add the criterion that rejects it before the rubric is frozen. Ask the user a focused question as the harness's decision table (decision, recommended default, alternative), not as free prose.
+When the harness keeps a rubric, apply the anticipatory correction to it as well: if an output the user would obviously reject could still meet every criterion, add the criterion that rejects it while the rubric is a draft. Ask the user a focused question as the harness's yes/no question, with your recommended default and the alternative, not as free prose.
 
 END_HARNESS_INTEGRATION

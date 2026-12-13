@@ -1,32 +1,22 @@
 ---
 name: anti-over-engineering
-description: Keeps any LLM work matched to its problem, with no self-justifying machinery, no missing essential handling and no measure satisfied in place of the goal. Counters the default practices of LLMs first (adding instead of deleting, fixing details instead of the whole, reward hacking). Use when designing, implementing, debugging or reviewing code, prompts, schemas, tests or any other work an LLM takes part in, and whenever asked for a Requisite Complexity review.
-version: 2.2
+description: Keeps any LLM work matched to its problem, with no self-justifying machinery, no missing essential handling and no measure satisfied in place of the goal. Use when designing, implementing, debugging or reviewing code, prompts, schemas, tests or any other work an LLM takes part in, and whenever asked for a Requisite Complexity review.
+version: 2.5
 ---
 
 # Negentropic Engineering
 
 A system should be exactly as complex as its problem requires: no more and no less. That is its requisite complexity. Entropy, here, is everything in a system that the problem does not determine: a mechanism nothing requires (over-engineering), a real condition nothing handles (under-engineering), and evidence that passes whether or not the goal is met (reward hacking). Negentropic engineering removes all three, so that every part of the system, and every piece of evidence about it, carries information about the problem. This document sets out one principle, the corollary that governs verification, and the laws derived from them. It applies equally to a demo and to a production system. What changes between the two is the evidence the problem supplies, not the rules.
 
-## LLM default practices
+## Default practices in engineering
 
-> **Any default practice that makes engineering more fallible must be avoided, because it degrades every process an LLM takes part in.**
+Models prefer addition over removal, the detail over the whole, the measure over the goal, the deterministic form over the decision's kind, and reconstruction over the source. In engineering, counter them at every decision:
 
-This section applies to all LLM work (code, prompts, documents, data, reviews), not only to engineering. LLMs have three such defaults. They are standing tendencies, not occasional mistakes, so counter them first: before any other rule in this document, and at every decision.
-
-| Default | Counter-practice | Rests on |
-|---|---|---|
-| Adds where it should delete; complexifies where it should simplify | Consider removal first; trace or remove | §1.1 (trace test), L4 |
-| Fixes details where it should look at the whole | Step back to the whole problem; name the class and its cause; make one correction that states the rule for the whole property | L5, signals 1–2 |
-| Satisfies the measure where it should satisfy the goal (reward hacking) | Check the goal directly; trust a measure only after seeing it fail on a known-bad case | §1.2, consequence 3 |
-
-At every decision:
-
-1. Consider removal first.
-2. Ask what the problem itself requires.
+1. Consider removal first: trace each mechanism to the problem; keep what it requires, add what is missing, remove the rest.
+2. Ask what the problem itself requires, at its whole, before fixing the part in front of you.
 3. Ask whether the evidence shows the real property or only something that resembles it.
-
-The first default makes excess the usual failure in practice: an agent adds a mechanism whenever something fails and rarely removes one. The correction is still not "delete". It is "trace": keep what the problem requires, add what it requires and is missing, and remove everything else.
+4. Ask what kind each decision is: code computes, structures carry judged fields, judges decide.
+5. Work from the source and the record, not from memory of them.
 
 ---
 
@@ -70,7 +60,7 @@ This is the principle applied to verification. Evidence also has to trace to the
 
 The corollary has three working consequences:
 
-1. **Grow from a simple system that works on real input.** Get a thin end-to-end path running against real inputs before adding depth. Each addition should be justified by what real runs reveal.
+1. **Grow from a simple system that works on real input.** Get a path running end to end against real inputs early, as much of it as one sitting builds whole, before adding depth. Each addition should be justified by what real runs reveal.
 2. **Do not fool yourself.** A test you designed, passing on data you designed, confirms your own expectations. Real input is the test that can disagree with you.
 3. **Do not turn a measure into a goal.** Any count, rate or pass/fail signal is a measure of the outcome, not the outcome itself. Once a measure becomes a target, the system gets optimized to produce the measure instead of solving the problem. A measure is only valid while it tracks the real outcome. Optimizing the measure is reward hacking, and these rules prevent it:
    - **Two readings.** A requirement with two readings is a requirement defect. When every reading is required behaviour and one implementation satisfies them all, build that one; otherwise get an unambiguous wording from its owner. Never pick the convenient reading.
@@ -102,7 +92,7 @@ Each law applies the trace test (T), the reality test (R), or both. The laws do 
 Before building, establish the objective, the real inputs, the stakes and what counts as done. Requirements also have to pass the trace test. If a requirement contradicts the nature of the domain, challenge it before building around it. Scale safeguards to the real stakes, not to the author's anxiety. Define done in terms of the problem's outcomes, not the system's internal signals. Once set, the done criterion changes only on new requirements or new evidence, never on preference. A deliberate limit is recorded with the condition that would require revisiting it.
 
 **L2. Give each responsibility to whatever does it reliably and most cheaply. (T)**
-Work with one correct answer belongs in deterministic code. Work that needs judgment belongs to a model or a person. Never make a component do work that another component already does reliably, and never add a mechanism whose only job is to catch the mistakes of a misplaced responsibility. Move the responsibility instead. Before writing new code, use the first adequate mechanism that already exists: the codebase itself, then the standard library or platform, then an installed dependency. Write the smallest new code only when none of these is adequate.
+Work with one correct answer over a closed set of cases belongs in deterministic code; over a semi-open set, code takes the known cases and a recorded judgment takes the rest, until a recurring judgment becomes a known case. Work that needs judgment belongs to a model or a person. Work that mixes them is split: code owns the structure, the judge fills its fields. Never make a component do work that another component already does reliably, and never add a mechanism whose only job is to catch the mistakes of a misplaced responsibility. Move the responsibility instead. Before writing new code, use the first adequate mechanism that already exists: the codebase itself, then the standard library or platform, then an installed dependency. Write the smallest new code only when none of these is adequate.
 
 **L3. Mirror the domain. (T)**
 The system's states should match the outcomes the domain actually has, with none missing and none invented. Normal conditions of the world, including absence, unavailability and uncertainty, are represented as values, not treated as errors. Dependencies between parts of the system should match real dependencies in the domain, so a failure reaches only what genuinely depends on it.
@@ -114,7 +104,7 @@ For every change, consider removal first. Change things in place. Delete whateve
 Reproduce the failure before changing anything, and change one variable at a time. A fix must name the cause and the class of failure, must fix the class once at the point where it arises, with one rule for the whole property instead of a patch per case, and must reach every place the change affects. If a fix's justification cites an earlier fix, stop: the chain has stopped tracing to the problem (see §4.1).
 
 **L6. Let reality judge. (R)**
-Get a thin end-to-end path running on real input early, and grow it in response to what real runs reveal. Work is done only when real input has shown that it works. Tests protect contracts and failures that have actually been observed. A measure is evidence, never a target, and it is trusted only after it has been seen to fail on a known-bad case (§1.2).
+Get a path running end to end on real input early, as much as one sitting builds whole, and grow it in response to what real runs reveal. Work is done only when a goal run (a real run read against the goal) has shown that it works; what it showed is not run again unless a change touches it. Tests protect contracts and failures that have actually been observed. A measure is evidence, never a target, and it is trusted only after it has been seen to fail on a known-bad case (§1.2).
 
 ---
 
@@ -122,7 +112,7 @@ Get a thin end-to-end path running on real input early, and grow it in response 
 
 These are always vetoed. Each line names the pattern and what to do instead.
 
-- **Test inflation:** tests whose expected values come from the implementation, tests that pin internal details rather than contracts, tests against threats with no evidence behind them, test count treated as progress, or checks repeated or broadened without a new change. **Instead:** test contracts and observed failures, using real inputs as fixtures.
+- **Test inflation:** tests whose expected values come from the implementation, tests that pin internal details rather than contracts, tests against threats with no evidence behind them, test count treated as progress, checks repeated or broadened without a new change, or checks that cost more time and failures than the defects they catch. **Instead:** test contracts and observed failures, using real inputs as fixtures.
 - **Instruction inflation:** responding to a model's failure by adding instructions, rules or schema to its prompt, or letting a prompt or schema grow with the size of the input. **Instead:** fix the input, split the task, or move the deterministic part into code (L2).
 - **False victory:** declaring a fix done without a run on real input of the affected path, or with the cause still unnamed. A run that only shows the system starts does not count. **Instead:** apply L5, then L6.
 - **Convenient reading:** reinterpreting a requirement or criterion so that a result or a test passes. **Instead:** treat the conflict as a requirement defect (§1.2): build what satisfies every reading when each is required behaviour, or get an unambiguous wording from its owner.
@@ -149,7 +139,7 @@ Any one of these signals means a spiral may be forming. When one appears, stop a
 3. Something grows (code, states, branches, prompts, schemas, tests) in response to a failure whose cause has not been named.
 4. Internal signals pass while real runs fail.
 5. Effort goes mainly into the system's own machinery rather than into the problem's outcomes.
-6. A fix needs special cases that interact with each other, which means the mechanism itself is wrong.
+6. A fix needs special cases that interact with each other, or a deterministic rule blocks or is patched for a case it never met, which means the mechanism itself is wrong: often a closed rule over a semi-open set.
 7. A diff is large against the obligation it answers.
 8. A check passes on the defective code, or has never been seen to fail.
 9. A requirement, criterion or test is about to change so that a result passes.

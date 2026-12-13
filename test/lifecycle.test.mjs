@@ -8,6 +8,7 @@ import { parseManagedAgents, buildLegacyAgents, splitCanonicalAgents, pendingRul
 import { sha256, payloadMap } from "../src/manifest.mjs";
 import { updateBridgecode } from "../src/update.mjs";
 import { fixture, PACKAGE_ROOT, simulatedPackage, snapshot, legacyFiles, legacyInstall, EDITION_LIST, read } from "./helpers.mjs";
+const VERSION=JSON.parse(await readFile(path.join(PACKAGE_ROOT,"package.json"),"utf8")).version;
 const options=root=>({project:root,packageRoot:PACKAGE_ROOT});
 
 for(const edition of EDITION_LIST)test(edition+": install, doctor, true no-op update and projected dry-run",async t=>{
@@ -35,7 +36,7 @@ for(const edition of EDITION_LIST)test(edition+": 4.3.2 to 4.6 preserves memory 
   assert.match(formatLifecycleSummary(await updateBridgecode(options(root))),/run the Bridgecode adoption task/);
   assert.equal((await updateBridgecode(options(root))).adoption,false,"no adoption line from a 4.6 installation");
   assert.ok((await read(root,"AGENTS.md")).endsWith(suffix));
-  assert.equal(parseManagedAgents(await read(root,"AGENTS.md")).version,"4.6.0");
+  assert.equal(parseManagedAgents(await read(root,"AGENTS.md")).version,VERSION);
   assert.equal(await read(root,"CLAUDE.md").catch(()=>null),null,"the 4.3 bootstrap is retired");
  }else{
   for(const fn of [installBridgecode,updateBridgecode])await assert.rejects(fn({...options(root),edition}),/uninstall/);
@@ -45,7 +46,7 @@ for(const edition of EDITION_LIST)test(edition+": 4.3.2 to 4.6 preserves memory 
   await uninstallBridgecode(options(root));
   assert.equal(await read(root,"AGENTS.md"),suffix,"only the managed core leaves AGENTS.md");
   await installBridgecode({...options(root),edition});
-  assert.equal(parseManagedAgents(await read(root,"CLAUDE.md")).version,"4.6.0");
+  assert.equal(parseManagedAgents(await read(root,"CLAUDE.md")).version,VERSION);
   assert.ok(!(await read(root,"AGENTS.md")).includes("bridgecode:"));
  }
  for(const [p,s]of Object.entries(memory))assert.equal(await read(root,p),s,p);
@@ -102,7 +103,7 @@ for(const marked of [false,true])test("4.1 "+(marked?"managed":"unmarked")+" mig
  const pkg=await simulatedPackage(t);
  await updateBridgecode({project:root,packageRoot:pkg});
  parsed=parseManagedAgents(await read(root,"AGENTS.md"));
- assert.equal(parsed.rules,"");assert.equal(parsed.version,"4.6.1");
+ assert.equal(parsed.rules,"");assert.equal(parsed.version,"4.6.2");
  assert.equal(await read(root,"agentic/architecture.md"),memory);
  // Reconciliation is repository-owned: deleting one resolved rule does not invalidate the core.
  await writeFile(path.join(root,"agentic/architecture.md"),memory.replace(rules,"- Remaining unresolved rule"));

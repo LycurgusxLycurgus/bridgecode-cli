@@ -3,9 +3,9 @@
   "profile": "town",
   "source": {
     "package": "cLoop",
-    "version": "1.2.0",
-    "commit": "585f9c7afe66d53f37c92a221562021883ae1066",
-    "file": "profiles/<profile>.md (ROLES AND INVOCATION)"
+    "version": "1.2.4",
+    "commit": "106645b8e871d5f8e60c711e44e8b5a337302c39",
+    "file": "editions/<edition>/profiles/<profile>.md (ROLES AND INVOCATION)"
   },
   "editions": {
     "codex": {

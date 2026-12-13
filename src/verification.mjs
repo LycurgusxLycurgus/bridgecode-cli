@@ -8,11 +8,11 @@ import { resolveExtensions, CODEX_EXEC_PERMISSION } from './extensions.mjs';
 
 export function sameKeys(a,b) {return JSON.stringify(Object.keys(a).sort())===JSON.stringify(Object.keys(b).sort());}
 
-// One edition's release from a payload keyed by package path (the current package or a 4.6+ snapshot).
-export function editionRelease({version,edition,extensions,text,hash,hookHash}) {
+// One edition's release from a payload keyed by package path (the current package or a 4.6+ snapshot, which carries its own install map).
+export function editionRelease({version,edition,extensions,text,hash,hookHash,map=payloadMap(edition)}) {
   const ext=resolveExtensions(edition,extensions,text);
   const files={};
-  for(const [target,source]of Object.entries(payloadMap(edition)))files[target]=hash(source);
+  for(const [target,source]of Object.entries(map))files[target]=hash(source);
   const {instruction,hookPath,hookConfig}=EDITIONS[edition];
   return {legacy:false,schemaVersion:2,version,edition,instruction,hookPath,hookConfig,files,hookHash,ext,
     agents:text(editionSource(edition,instruction))};
@@ -25,7 +25,8 @@ export async function releaseFor(context,version,{edition='codex',extensions=[]}
   if(old.version!==version)throw new Error('Legacy version mismatch');
   if(old.format===3){
     const text=p=>{if(typeof old.files[p]!=='string')throw new Error('Snapshot '+version+' lacks '+p);return old.files[p];};
-    return editionRelease({version,edition,extensions,text,hash:p=>sha256(Buffer.from(text(p))),hookHash:old.hookHash});
+    const map=old.payload?.[edition];if(!map||typeof map!=='object')throw new Error('Snapshot '+version+' lacks the '+edition+' payload map');
+    return editionRelease({version,edition,extensions,text,hash:p=>sha256(Buffer.from(text(p))),hookHash:old.hookHash,map});
   }
   // 4.1.0-4.3.2 snapshots are keyed by install path and predate editions and extensions.
   if(edition!=='codex'||extensions.length)throw new Error('Installation metadata names an edition '+version+' did not have');

@@ -9,7 +9,7 @@ test("exact packed artifact: allowlist, then install, no-op update, doctor and z
  assert.ok(tarball,"Use npm run test:release; exact artifact is mandatory, never skipped");
  assert.ok((await stat(tarball)).isFile());
  const names=JSON.parse(process.env.BRIDGECODE_PACK_FILES||"[]");
- for(const p of [...PAYLOAD_PATHS,"package.json","bin/bridgecode.mjs","hooks/bridgecode-turn.mjs","src/metrics.mjs","src/extensions.mjs","legacy/4.1.0.json","legacy/4.3.0.json","legacy/4.3.1.json","legacy/4.3.2.json"])assert.ok(names.includes(p),p);
+ for(const p of [...PAYLOAD_PATHS,"package.json","bin/bridgecode.mjs","hooks/bridgecode-turn.mjs","src/metrics.mjs","src/extensions.mjs","legacy/4.1.0.json","legacy/4.3.0.json","legacy/4.3.1.json","legacy/4.3.2.json","legacy/4.6.0.json"])assert.ok(names.includes(p),p);
  assert.equal(names.some(p=>/^(test|scripts|agentic|\.github)\//.test(p)||/primitives|\.npmrc|package-lock/.test(p)),false);
  const host=await fixture(t,"bridgecode-artifact-host-");
  const npm=process.env.npm_execpath;assert.ok(npm);

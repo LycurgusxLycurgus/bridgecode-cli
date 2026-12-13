@@ -1,5 +1,40 @@
 # Changelog
 
+## 4.6.1
+
+A simpler, faster flow: fewer states, no needless rounds of approval, and what is decidable is decided by code when it is deterministic and by an independent judge when it is not. The states are DEFINE, EXPLORE, ONESHOT, LOOP, GATE, ACCEPT, CONDENSE and REDEFINE. Adoption is the start of DEFINE on code without memory. BREAK becomes the second rung of LOOP. There is one GATE, with the consolidation inside it, in place of the pre-release gate, CONSOLIDATE and the release gate. The user's decisions live in REDEFINE and ACCEPT, and the new `redefine` card holds the planner's re-plan. The outcomes are PASS, ADVANCED, STALLED and REGRESSION, which reverts to BEST and counts as STALLED; BLOCKED is gone. A contradiction is a CONFLICT and goes straight to REDEFINE. The ladder has three rungs: the root's step back, the loop-breakers', and the re-plan. The second re-plan without progress stops the task.
+
+PREVENT is engine-enforced in every working state except ACCEPT. `flow.json` names each state's step back:
+- full at DEFINE;
+- small in EXPLORE and the one-shot;
+- tiny on FOCUSED and small on FULL for loops, and the loop-breakers' at the second rung;
+- tiny at GATE and CONDENSE;
+- the re-plan at REDEFINE.
+
+The one-block follows the step back. A full step back and its block carry into the next state when nothing was judged in between. The exit guard checks the prevent of the rung the entry opened on.
+
+Changes to how the rubric, answers, verdicts and runs are handled:
+- **The rubric freezes late.** It leaves DEFINE as a draft, and `draft "<reason>"` records each change. The engine freezes it once every required CORE criterion is established. `amend` is for typos only, and ACCEPT reports the finish-line diff against the first draft. Contradictions go to the user at DEFINE.
+- **The engine reads the user's yes or no.** `question --yes <word> --no <word>` sets the question. `answer` takes no text: it reads the user's own reply from the prompts the hook recorded after the question. Any other reply gets a plain follow-up.
+- **Reviewers reply in JSON.** The engine validates only the shape, and `check --call <id>` tests a reply before it is recorded. A failed reply is redispatched once, then replaced by a fresh call.
+- **A run is tied to its tree.** Each run records the exact argv, the tree and the kept output. `run --before` needs the expected failure (`--expect`) and resolves the product under test from BEST. The passing control is the same argv on the current tree.
+
+Fixes and additions:
+- Reachability fixes:
+  - a judged entry is over, so new runs and calls go to the next one;
+  - a failed gate run sends the task back only while the entry is unjudged;
+  - `run --before` refuses a command that names the main checkout instead of BEST's worktree.
+
+  State writers share a lock, which a refusal releases.
+- `.bridgecode/config.json` can declare a setup that runs in every checkout that produces evidence.
+- The hook passes the session's permission mode. In plan mode, a writing delegate call is refused.
+- `.bridgecode/roles.override.json` keeps project role overrides across updates; doctor reports one.
+- Open calls are labelled returned, running, stalled or waiting.
+- `clean` archives the task record, and `--help` is added.
+- A test runs every command example in every card against the engine.
+
+A task started by 4.6.0 is refused with the way out: finish it on 4.6.0, or `clean --force` it. Updates from 4.6.0 verify against a trusted snapshot (`legacy/4.6.0.json`), which carries its own install map. The README, the human guide and the generalists describe the new flow.
+
 ## 4.6.0
 
 Bridgecode becomes a harness director with an engine. `.bridgecode/engine/engine.mjs` holds each FOCUSED or FULL task's state in `agentic/tasks/<slug>/`, walks it through `flow.json` (ADOPT, DEFINE, EXPLORE, ONESHOT, LOOP, BREAK, GATE, CONSOLIDATE, ASK, ACCEPT, CONDENSE), hands out a step card per state, runs the commands that count as evidence with their exit code and digest, writes delegate packets, and refuses any transition whose guard fails, naming the command that satisfies it. One features stage: FOCUSED builds in tiny loops in the target layout; FULL starts with a single-file one-shot that passes on CORE, then one next-shot loop judged on every required criterion. Every loop, shot and phase opens with PREVENT (the step back, tiny on FOCUSED and small on FULL, full in EXPLORE and for each loop-breaker, then the one-block); the engine refuses each working state's first work command until it is recorded. GATE has a pre-release kind on HEAD and a release kind on the frozen candidate, whose reviewer sees the consolidation diff. One outcome vocabulary (PASS, ADVANCED, STALLED, REGRESSION, BLOCKED) moves the task on a three-rung ladder: the root's first step back, the loop-breakers' full step back, and a re-define with the user, whose re-plan is shown in plain words with what differs from their comment and approved by any clear yes. BREAK with nothing left to fix is refused and names `advance GATE`. A task begun on the earlier two-stage flow migrates on load. When `.git` refuses the writes delegates need, the task moves to a separate store, `.bridgecode/git`, seeded from the checkout's history; `.git` is left untouched. Answers and approvals count only when the user's words appear in a prompt the hook recorded; a hand-edited task state is refused until `recover`.

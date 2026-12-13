@@ -28,6 +28,8 @@ export async function inspectInstallation({projectRoot,project,packageRoot,packa
     const n=await instructionBudget(read,instruction);
     checks.push({name:`${instruction} size (informational)`,ok:true,detail:`${n} bytes; no Bridgecode size gate; host instruction discovery is not certified`});
     if(n>32768)warnings.push(`Large ${instruction}: check the host's actual instruction-loading configuration; size does not block installation.`);
+    const override=await read(".bridgecode/roles.override.json");
+    if(override){let roles;try{roles=Object.keys(JSON.parse(override.toString("utf8"))??{}).join(", ");}catch{roles=null;}warnings.push(roles===null?".bridgecode/roles.override.json is not valid JSON: the engine refuses to run until it is fixed or removed.":`.bridgecode/roles.override.json overrides roles.json for: ${roles||"no roles"}.`);}
     if(await read("AGENTS.override.md"))warnings.push("AGENTS.override.md can shadow root AGENTS.md; inspect active host guidance.");
     if((await read(ARCHITECTURE_PATH))?.toString("utf8").includes(IMPORT_NOTICE))warnings.push("URGENT: imported architecture constraints remain binding and unverified. Reconcile with code/tests within authorized scope.");
     for(const file of Object.keys(MEMORY_SECTIONS)){

@@ -42,3 +42,9 @@ test("doctor warns on a Bridgecode block in AGENTS.md under exp",async t=>{
  const r=await project(t,"exp",{"AGENTS.md":"# Team\n<!-- bridgecode:managed:start version=\"4.3.2\" schema=\"2\" -->\nold core\n<!-- bridgecode:managed:end -->\n"});
  assert.equal(shape(r).length,1);assert.match(shape(r)[0],/AGENTS\.md holds an orchestration block/);
 });
+test("doctor names a roles override and flags one that is not JSON",async t=>{
+ const ok=await project(t,"claude",{".bridgecode/roles.override.json":JSON.stringify({reviewer:{model:"opus",effort:"high"}})});
+ assert.equal(ok.ok,true);assert.ok(ok.warnings.some(w=>/roles\.override\.json overrides roles\.json for: reviewer/.test(w)),ok.warnings.join("\n"));
+ const bad=await project(t,"claude",{".bridgecode/roles.override.json":"{"});
+ assert.ok(bad.warnings.some(w=>/roles\.override\.json is not valid JSON/.test(w)),bad.warnings.join("\n"));
+});

@@ -2,7 +2,7 @@ import { cp, mkdtemp, readFile, readdir, rm, writeFile, mkdir, realpath } from "
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { PAYLOAD_PATHS, MANIFEST_SCHEMA, sha256 } from "../src/manifest.mjs";
+import { PAYLOAD_PATHS, MANIFEST_SCHEMA, sha256, EDITIONS, payloadMap } from "../src/manifest.mjs";
 import { buildManagedAgents } from "../src/repo-rules.mjs";
 import { buildBootstrap } from "../src/instructions.mjs";
 import { hookEntries, entryHash } from "../src/hooks.mjs";
@@ -26,13 +26,13 @@ export async function writeManifest(root,name="@bridgecode/cli",version="4.6.1")
  await writeFile(path.join(root,"payload-manifest.json"),JSON.stringify({package:name,version,schemaVersion:MANIFEST_SCHEMA,files,hookHash},null,2)+"\n");
 }
 // A next release: the current payload becomes a trusted format-3 snapshot and one specialist changes.
-export async function simulatedPackage(t,version="4.6.1"){
+export async function simulatedPackage(t,version="4.6.2"){
  const root=await fixture(t,"bridgecode-package-");
  for(const p of [...PAYLOAD_PATHS,"hooks","legacy"]){await mkdir(path.dirname(path.join(root,p)),{recursive:true});await cp(path.join(PACKAGE_ROOT,p),path.join(root,p),{recursive:true});}
  const pkg=JSON.parse(await readFile(path.join(PACKAGE_ROOT,"package.json"),"utf8"));
  const files={};for(const p of PAYLOAD_PATHS)files[p]=await readFile(path.join(PACKAGE_ROOT,p),"utf8");
  const hook=await readFile(path.join(PACKAGE_ROOT,"hooks/bridgecode-turn.mjs"),"utf8");
- await writeFile(path.join(root,"legacy",pkg.version+".json"),JSON.stringify({version:pkg.version,format:3,files,hookHash:sha256(hook),hook}));
+ await writeFile(path.join(root,"legacy",pkg.version+".json"),JSON.stringify({version:pkg.version,format:3,payload:Object.fromEntries(Object.keys(EDITIONS).map(e=>[e,payloadMap(e)])),files,hookHash:sha256(hook),hook}));
  pkg.version=version;await writeFile(path.join(root,"package.json"),JSON.stringify(pkg));
  await writeFile(path.join(root,"bridgecode/writing.md"),files["bridgecode/writing.md"]+"\nSimulation "+version+"\n");
  await writeManifest(root,pkg.name,version);return root;

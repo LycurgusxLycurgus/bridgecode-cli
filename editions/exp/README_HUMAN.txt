@@ -1,23 +1,23 @@
-BRIDGECODE 4.6 — QUICK GUIDE — exp edition (Claude Code root with Codex sub-agents, CLAUDE.md)
+BRIDGECODE 4.6.4-exp — QUICK GUIDE — exp edition (Claude Code root with Codex sub-agents, CLAUDE.md)
 
 Tell your agent the outcome you want. Bridgecode picks one of four routes and states it on the first line of its reply:
 
-  DIRECT   a one-line fix or a known operation: done and checked, nothing else.
-  ASSESS   a review or an analysis: a judgment with evidence, no changes.
-  FOCUSED  a feature whose mechanism is known: the agent judges its own loops from real runs, and fresh reviewers judge the two gates.
-  FULL     anything uncertain, risky, taste-heavy or driven by model output: exploration, and fresh reviewers at every step.
+  ASSESS            a review or an analysis: a judgment with evidence, no changes.
+  DIRECT            a known change whose check already exists: the change and one real run, nothing else.
+  KNOWN_SOLUTION    a task whose way of doing each feature is already known: built and judged through the engine.
+  UNKNOWN_SOLUTION  anything uncertain, unfamiliar or driven by model output: built first in a familiar form, then moved into place under the same checks.
 
 THE ENGINE
 
-FOCUSED and FULL work runs through a small engine in .bridgecode/engine/. It knows which step the task is in, tells the agent what that step needs, and refuses to skip a step the method requires: a review, a step back after a failed attempt, a real run, or your answer to a question that is yours. It runs the checks itself and records what happened, so a claim in a report is something that ran. Each task gets its own branch (bc/<task>) and its own record in agentic/tasks/<task>/, removed when the task is done.
+KNOWN_SOLUTION and UNKNOWN_SOLUTION work runs through a small engine in .bridgecode/engine/. It knows which step the task is in, tells the agent what that step needs, and refuses to skip a step the method requires: a step back before each attempt, the cheap checks before the real runs, a real run before progress is kept, or your answer to a question that is yours. It runs the checks itself and records what happened, so a claim in a report is something that ran. Each task gets its own branch (bc/<task>) and its own record in agentic/tasks/<task>/.
 
 THE FINISH LINE
 
-The agent first writes a rubric with you: one property per criterion, each tagged CORE (the vital few) or NON-CORE, each checked against real cases before it is frozen. Only that step, or a re-definition with you, changes it. You answer the decisions that are yours (goals, rubric changes, anything irreversible or public) in a short table with a recommendation; everything obvious and reversible it decides and logs.
+The agent first agrees the goals with you, then writes a rubric: one property per criterion, each tagged CORE (the vital few) or NON-CORE, each one decidable by a check, a real run read against the goal, or a reviewer. Each goal gets a run recipe: one command that runs the real product and the files that show the result. The rubric stays a draft while the core is built, every change logged with its reason, and freezes once every CORE criterion works; after that only a re-plan with you changes it, and at the end you see every CORE change against the first draft. You answer the decisions that are yours (goals, re-plans, acceptance, anything irreversible or public) as one question with a recommendation, answered yes, no, "yes, but…" or "no, but…", and the engine checks the words are yours; everything obvious and reversible the agent decides and logs.
 
 THE WORK
 
-Each stage starts with one self-contained attempt that should land most of it, then closes the rest one behaviour at a time. Every claim rests on a real run, and nobody grades their own work. When something resists repair, the agent steps back instead of trying again: first on its own, then with fresh loop-breakers, then with you. If nothing is left to try, it stops and tells you exactly what is missing. After every check you get one status line, a table per goal and the next action.
+The agent builds in shots: each one aims at every open criterion, core first, built in one sitting; cheap checks run first, then the goals' real runs, and what they show working is kept while the rest is the next shot's aim. A shot that breaks something already working is undone. When the same thing keeps failing, the engine calls for fresh loop-breakers or a re-plan you decide. One final gate runs everything end to end, has a fresh reviewer read what changed, and tidies the code and the memory. After every kept or undone shot you get one status line, a table per goal and the next action.
 
 MEMORY
 
