@@ -53,7 +53,11 @@ function repo(t) {
  write("g1.mjs", 'import { add } from "./add.mjs";\nconsole.log(add(2,3)===5 ? "G1.C1 PASS" : "G1.C1 FAIL");\nconsole.log("greeting: hello friend");\n');
  write("law.mjs", 'import { abs } from "./add.mjs";\nconsole.log([-3,0,4].every(x=>abs(x)>=0) ? "G2.C1 PASS" : "G2.C1 FAIL");\n');
  write("sb.md", STEP);
- git("init", "-q", "-b", "main"); git("config", "core.autocrlf", "false"); git("add", "-A"); git("commit", "-q", "-m", "base");
+ git("init", "-q", "-b", "main");
+ // Engine subprocesses commit in this fixture without inheriting the helper's -c flags.
+ git("config", "user.name", "Fixture");
+ git("config", "user.email", "fixture@localhost");
+ git("config", "core.autocrlf", "false"); git("add", "-A"); git("commit", "-q", "-m", "base");
  const E=(...a)=>{const o=typeof a.at(-1)==="object"?a.pop():{};return sh(process.execPath,[".bridgecode/engine/engine.mjs",...a],o.input,o.env);};
  const ok = (...a) => { const r = E(...a); assert.equal(r.code, 0, `${a.filter((x) => typeof x === "string").join(" ")}:\n${r.out}`); return r.out; };
  const refused = (re, ...a) => { const r = E(...a); assert.equal(r.code, 2, `${a.filter((x) => typeof x === "string").join(" ")} should be refused:\n${r.out}`); assert.match(r.out, re); return r.out; };
