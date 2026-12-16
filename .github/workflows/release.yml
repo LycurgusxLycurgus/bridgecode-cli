@@ -22,28 +22,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Match tag to package version
-        run: test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
+      - name: Plan the release from the tag and CHANGELOG.md
+        id: plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          kind=$(node scripts/release-plan.mjs "$GITHUB_REF_NAME" "$RUNNER_TEMP/notes.md")
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
       - run: npm run build:manifest
       - run: node tools/flow-diagram.mjs --check
       - run: npm test
       - run: npm run test:release -- --output release
-      - name: Publish the verified archive as a GitHub prerelease
+      - name: Publish the verified archive (draft until the asset downloads intact)
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          set -euo pipefail
-          tag="$GITHUB_REF_NAME"
-          asset="bridgecode-cli-${tag#v}.tgz"
-          test -s "release/$asset"
-          if ! gh release view "$tag" >/dev/null; then
-            gh release create "$tag" --verify-tag --prerelease --title "Bridgecode ${tag#v}" --generate-notes
-          fi
-          test "$(gh release view "$tag" --json isPrerelease,isDraft --jq '.isPrerelease and (.isDraft | not)')" = true
-          names=$(gh release view "$tag" --json assets --jq '.assets[].name')
-          if ! grep -Fxq "$asset" <<< "$names"; then
-            gh release upload "$tag" "release/$asset"
-          fi
-          gh release download "$tag" --pattern "$asset" --dir "$RUNNER_TEMP"
-          cmp "release/$asset" "$RUNNER_TEMP/$asset"
+          bash scripts/publish-release.sh "$GITHUB_REF_NAME" "${{ steps.plan.outputs.kind }}" \
+            "$RUNNER_TEMP/notes.md" "release/bridgecode-cli-${GITHUB_REF_NAME#v}.tgz"

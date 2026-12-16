@@ -6,7 +6,7 @@ version: 2.0
 
 # Memory
 
-Project memory keeps the finish line, the oracle and the map in separate files so each changes for one reason: `rubric.md` is what reviewers judge against, `spec.md` is what the product takes, does and outputs independent of representation, and `architecture.md` is how the code meets them. A full rewrite in another stack keeps the spec intact; a structural edit changes only the architecture. Memory states the final state of the project, never its history.
+Keep the user contract and its evaluation together in rubric.md. Keep implementation decisions in architecture.md.
 
 ## Task
 
@@ -20,7 +20,7 @@ Write and maintain the project's durable memory files under `agentic/` so they m
 
 ## LAWS
 
-1. **L1 Fixed sections.** The three durable files keep exactly their template's `##` sections, in order. No section is ever added, renamed or reordered; content changes only beneath them. An empty section stays, with no placeholder text.
+1. **L1 Fixed sections.** The two durable files keep exactly their template's `##` sections, in order. No section is ever added, renamed or reordered; content changes only beneath them. An empty section stays, with no placeholder text.
 2. **L2 Final state only.** No dates, "now", "changed from", version narrative or turn logs; history belongs in changelogs and commits.
 3. **L3 Remove, modify, then add.** Every edit follows the edit protocol, so memory shrinks when the project does.
 4. **L4 One line per entry.** An entry that needs a paragraph should usually be a check in code.
@@ -43,7 +43,7 @@ END_NOISE_VETO
 
 - A file's `##` headings differ from its template, or its first line is not `TOKENS_USED: ~N` → L1, L5; the engine's `memory` command and `bridgecode doctor` report it.
 - A memory entry mentions a date, a version history or "previously" → L2, V1.
-- `metrics` alerts architecture or spec at 18k–30k tokens → keep entries to one line and remove before adding; over 30k → DISTILL at CONDENSE.
+- `metrics` alerts architecture or rubric at 18k–30k tokens → keep entries to one line and remove before adding; over 30k → DISTILL at CONDENSE.
 - `metrics` alerts test LOC at 60–90% of production LOC → new properties get law-level checks, not more examples; over 90% → PRUNE at GATE's consolidation.
 - The project holds plans, rubrics, specs or architecture notes written before these templates, or has no memory for the area a task touches → ADOPTION.
 - An instruction file or an imported-constraints block holds repository rules → LEGACY_RULE_MIGRATION.
@@ -58,6 +58,7 @@ Copy these exactly. Text after a heading on the same template line is guidance, 
 ```markdown
 <!-- agentic/rubric.md — the finish line -->
 TOKENS_USED: ~N
+## Specification    user intent, inputs, behavior, outputs, constraints and unresolved decisions. Cite the source for exclusions.
 ## Goals            per goal: ### G1 <objective>; criteria as
                     - G1.C1 | CORE | tags: ui | <shape sentence> | scope: … | unsupported: … | evidence: …
 ## Drop             what is out and never judged: item | why | what would bring it in
@@ -67,17 +68,7 @@ TOKENS_USED: ~N
 
 Criterion shape: `<product part> <does/states> <property> for <inputs in scope>, seen in <evidence>`. Every criterion line carries its ID (`G<n>.C<n>`, under its goal's `### G<n>` heading), `CORE` or `NON-CORE`, optional `tags:` from `ui`, `prose`, `copy`, `image`, `taste`, `llm`, `prompt`, `law` (they decide which specialists the work loads), the property, `scope:`, `unsupported:` (the required behaviour for input outside scope: reject, quarantine or route to review) and `evidence:` (a run or a deterministic check, never a reader's judgment). One property per criterion; no process criteria (tests exist or pass, coverage, the method was followed), bundles, terms with two readings, outcomes over undeclared inputs, or undecidable criteria. A universal property ("never", "every", "zero") is tagged `law` and names its check method in `evidence:`, strongest first: formal law, runtime invariant, property-based check, real-input oracle, examples.
 
-```markdown
-<!-- agentic/spec.md — what the product takes, does and outputs; representation-independent -->
-TOKENS_USED: ~N
-## Intent           what the product is for, who uses it, why (≤ 10 lines)
-## Inputs           real inputs, their sources and their variety
-## Behaviour        what the product does, as observable statements
-## Outputs          what it produces and for whom
-## Constraints      legal, safety, performance and platform limits
-## Directions       approved taste directions: surface, stance, practitioner(s) with responsibilities, governing principles, vetoes
-## Open decisions   user-owned questions not yet answered
-```
+For existing projects read legacy agentic/spec.md alongside the rubric. Preserve it during installation. Run node .bridgecode/engine/engine.mjs merge-spec for a read-only proposal. At an authorized migration, reconcile every obligation into Specification, keep criterion IDs and verify the mapping before retiring the legacy file. Never silently discard conflicts.
 
 ```markdown
 <!-- agentic/architecture.md — how the code meets the rubric and the spec -->
@@ -107,7 +98,7 @@ END_TEMPLATES
 
 ## EDIT_PROTOCOL
 
-For `rubric.md`, `spec.md` and `architecture.md`:
+For `rubric.md` and `architecture.md`:
 1. **REMOVE** first: delete entries the change made obsolete or false.
 2. **MODIFY** next: rewrite an entry in place when the change refines it; keep its ID.
 3. **ADD** last, only when no existing entry can absorb the knowledge.
@@ -120,7 +111,7 @@ END_EDIT_PROTOCOL
 
 ## DISTILL
 
-When `architecture.md` or `spec.md` exceeds 30k tokens, rewrite it in place toward 9k tokens, section by section, under the edit protocol with four treatments: REMOVE entries the code no longer needs to explain (anything a reader can recover from one file or one command); MERGE entries that state one decision or behaviour; COMPACT each remaining entry to one line; ELEVATE an entry that needs a paragraph into a check in code with a one-line pointer. Keep every decision that prevents a recorded error, every veto and every unverified rule: protection, not the target, decides where the pass stops. Run `metrics` again.
+When `architecture.md` or `rubric.md` exceeds 30k tokens, rewrite it in place toward 9k tokens, section by section, under the edit protocol with four treatments: REMOVE entries the code no longer needs to explain (anything a reader can recover from one file or one command); MERGE entries that state one decision or behaviour; COMPACT each remaining entry to one line; ELEVATE an entry that needs a paragraph into a check in code with a one-line pointer. Keep every decision that prevents a recorded error, every veto and every unverified rule: protection, not the target, decides where the pass stops. Run `metrics` again.
 
 END_DISTILL
 

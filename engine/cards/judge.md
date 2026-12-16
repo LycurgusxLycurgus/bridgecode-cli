@@ -19,3 +19,7 @@ Return your verdicts in the JSON the packet's reply contract shows. Only the sha
 - `rubric`: a criterion to reword, retag, backlog or drop, and why.
 - `ambiguities`: `<ID> — the two readings — the case that separates them`.
 - `optional`: at most five improvements, speculative edges or Backlog items. A NOT_MET counts only with a concrete case on a supported input, the wrong outcome shown by a run, a deterministic check or the named evidence, and the required criterion it violates read literally; a finding that matches a Drop item is not reported.
+
+Compare scope and exclusions against the original request and Specification. Identify a valid input the rubric could wrongly exclude. Reproduce any claimed violation.
+
+Test the reverse inference separately. Does the source support what the product promises when a stated condition is absent? Cite the source for any stronger claim, even if the rubric repeats it.

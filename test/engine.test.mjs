@@ -108,6 +108,12 @@ test("a task walks DEFINE → shots → GATE → ACCEPT → DONE; every guard re
  assert.match(ok("ratchet"), /PASS/);
 
  ok("advance", "GATE"); step("gate");
+ const rubricBefore = fs.readFileSync(path.join(r.root,"agentic/rubric.md"),"utf8");
+ ok("metrics");
+ assert.equal(fs.readFileSync(path.join(r.root,"agentic/rubric.md"),"utf8"),rubricBefore);
+ write("extra-fixture.json","[]");
+ refused(/extra-fixture.json.*temporary/, "run","--","node --check add.mjs");
+ fs.unlinkSync(path.join(r.root,"extra-fixture.json"));
  ok("run", "--", "node --check add.mjs"); // at the gate every locked law check runs whole, none carried
  assert.match(ok("run", "--kind", "suite", "--", "node -e 'process.exit(1)'"), /exit 1/);
  step("suite"); ok("run", "--kind", "suite", "--rerun", "the failed harness part", "--", "node g1.mjs");
@@ -145,4 +151,135 @@ test("debug records group by where the cause sat", (t) => {
  ok(...rec("method"));
  refused(/instrument is split since 4\.6\.4: method or checks/, ...rec("instrument"));
  assert.match(ok("debug", "report"), /method[^\n]*1/);
+});
+
+test("shared gate runs one fresh oracle and protects BEST", t => {
+ const {ok, refused, step, write, state, root} = repo(t);
+ ok("init","KNOWN_SOLUTION","demo","shared proof");
+ write("agentic/rubric.md", RUBRIC.replace(/## Goals[^]*?### G2/, "## Specification\nReturn the absolute value.\n## Goals\n### G2"));
+ const oracle = fs.readFileSync(path.join(root,"law.mjs"),"utf8");
+ write("law.mjs", "import fs from 'node:fs'; if(fs.existsSync('temporary/fail')) { console.log('G2.C1 FAIL'); process.exit(0); }\n"+oracle);
+ step("define");ok("draft","contract");
+ ok("law","G2.C1","--check","node law.mjs","--files","law.mjs");
+ ok("baseline","G2.C1");ok("advance","LOOP");step("build");ok("shot");
+ write("add.mjs",module("a + b","Math.abs(x)"));
+ ok("run","--","node --check add.mjs");ok("ratchet");ok("advance","GATE");step("gate");
+ ok("recipe","E2E","--cmd","node law.mjs","--artifacts","stdout","single public operation");
+ const args = ["run","--shared-gate","one operation tested by the complete oracle","--suite-command"];
+ refused(/identical/, ...args,"node other.mjs","--","node --check add.mjs");
+ const run = [...args,"node law.mjs","--","node --check add.mjs"];
+ assert.match(ok(...run), /Fresh shared gate evidence/);
+ const {gate,runs}=state();
+ assert.equal(gate.e2e.log,gate.suite.log);
+ assert.equal(gate.e2e.log,runs.at(-1).sharedGate.log);
+ assert.ok(gate.laws);
+ assert.equal(JSON.parse(ok("metrics","--json")).tests.files,1);
+ write("temporary/fail","control");
+ assert.match(ok(...run),/Shared gate needs every passing assertion/);
+ for(const k of ["laws","e2e","suite"])assert.equal(state().gate[k],null);
+ fs.unlinkSync(path.join(root,"temporary/fail"));
+ step("correct control");
+ assert.match(ok(...run),/Fresh shared gate evidence/);
+ const seat = {model:"root",effort:"medium"};
+ write(".bridgecode/engine/roles.json",JSON.stringify({roles:{reviewer:[seat,seat]}}));
+ const request = key => /call (\w+) \(reviewer\)/.exec(ok("call","reviewer","--key",key))[1];
+ const stale=request("A"),second=request("B"),first=request("A");
+ assert.equal(state().calls[stale].replacedBy,first);
+ assert.equal(state().calls[second].replacedBy,undefined);
+ assert.equal(state().calls[first].replacedBy,undefined);
+ const reply=STEP+"\n```json\n"+JSON.stringify({verdicts:[{id:"G2.C1",verdict:"MET",evidence:"absolute value",counterfeit:"constant",boundary:"zero",case:""}],fixes:[],rubric:[],ambiguities:[],optional:[]})+"\n```\n";
+ for(const id of [first,second])write("temporary/demo/runs/"+id+"/out.md",reply);
+ ok("judge","--call",second);
+ assert.equal(state().gate.review,null);
+ refused(/already judged/,"judge","--call",second);
+ write("temporary/demo/runs/"+first+"/out.md",reply.replace('"MET"','"UNVERIFIED"').replace('"case":""','"case":"unobserved input"'));
+ ok("judge","--call",first);
+ assert.deepEqual(state().gate.review.calls,[first,second]);
+ assert.deepEqual(state().gate.review.met,[]);
+ assert.match(ok("status"),/REVIEW SCOPE .*G2.C1/);
+ const a=request("A"),b=request("B");
+ for(const id of [a,b]){
+   write("temporary/demo/runs/"+id+"/out.md",reply);
+   ok("judge","--call",id);
+ }
+ assert.deepEqual(state().gate.review.met,["G2.C1"]);
+ write("unexpected.json","[]");
+ refused(/unexpected.json/, ...run);
+ ok("advance","LOOP","--why","retain a required new file");
+ assert.equal(state().state,"LOOP");
+});
+
+test("legacy specification preview preserves criteria and refuses conflicting sources",async()=>{
+ const {mergeSpecification,parseRubric,checkMemoryShape}=await import("../engine/engine.mjs");
+ const spec="TOKENS_USED: ~0\n## Intent\nExact arithmetic\n## Inputs\n## Behaviour\n## Outputs\n## Constraints\n## Directions\n## Open decisions\n";
+ const merged=mergeSpecification(RUBRIC,spec);
+ assert.deepEqual(parseRubric(merged).crit,parseRubric(RUBRIC).crit);
+ assert.deepEqual(checkMemoryShape("agentic/rubric.md",merged),[]);
+ assert.match(parseRubric(merged).specification,/Exact arithmetic/);
+ assert.notEqual(parseRubric(merged).hash,parseRubric(RUBRIC).hash);
+ assert.throws(()=>mergeSpecification(merged,spec));
+ assert.throws(()=>mergeSpecification(RUBRIC,spec.replace("## Inputs","## Missing")));
+});
+
+test("Git staging errors cannot record drafts or lock baselines", t => {
+ const {root, ok, refused, write, state, step}=repo(t);
+ ok("init","KNOWN_SOLUTION","demo","staging");
+ write("agentic/rubric.md",RUBRIC);
+ step("define");
+ assert.match(ok("status"),/Execution shell/);
+ const locked = (...args) => {
+   write(".git/index.lock","busy");
+   try { refused(/Git staging failed.*index.lock/is,...args); }
+   finally { fs.unlinkSync(path.join(root,".git/index.lock")); }
+ };
+ locked("draft","first draft");
+ assert.ok(!state().drafted);
+ ok("draft","first draft");
+ ok("law","G2.C1","--check","node law.mjs","--files","law.mjs");
+ locked("baseline","G2.C1");
+ assert.ok(!state().laws["G2.C1"].lock);
+ ok("baseline","G2.C1");
+ assert.ok(state().laws["G2.C1"].lock);
+ write(".bridgecode/roles.override.json","\uFEFF"+JSON.stringify({reviewer:{model:"test-bom"}}));
+ assert.match(ok("status"),/test-bom/);
+ const id=/call (\w+) /.exec(ok("call","builder-dynamic","--ids","G2.C1"))[1];
+ const folder="temporary/demo/runs/"+id+"/";
+ assert.match(fs.readFileSync(path.join(root,folder,"packet.md"),"utf8"),/Execution shell/);
+ write(folder+"out.md","first reply");
+ ok("check","--call",id);
+ write(folder+"out.md",STEP);
+ ok("check","--call",id);
+ const attempts=state().calls[id].attempts;
+ assert.equal(attempts.length,2);
+ assert.equal(fs.readFileSync(path.join(root,attempts[0].file),"utf8"),"first reply");
+ assert.equal(attempts[1].stepback,"ok");
+});
+
+test("a mutant in a file absent at BEST is refused before the check runs", t => {
+ const {root, ok, refused, write, state, step}=repo(t);
+ ok("init","KNOWN_SOLUTION","demo","mutant");
+ write("agentic/rubric.md",RUBRIC); step("define"); ok("draft","first draft");
+ ok("law","G2.C1","--check","node law.mjs","--files","law.mjs");
+ write("helper.mjs","export const broken = true;\n");
+ const runs=state().runs.length;
+ refused(/not at BEST: helper\.mjs.*--without helper\.mjs/s,"baseline","G2.C1","--mutant","new helper broken","--mutant-files","helper.mjs");
+ assert.equal(state().runs.length,runs);
+ assert.equal(fs.readFileSync(path.join(root,"helper.mjs"),"utf8"),"export const broken = true;\n");
+ assert.ok(!state().laws["G2.C1"].lock);
+});
+
+test("a failed e2e goal run cannot be waived at the same gate", t => {
+ const {ok, refused, step, write}=repo(t);
+ ok("init","KNOWN_SOLUTION","demo","waive");
+ write("agentic/rubric.md",RUBRIC.replace(/## Goals[^]*?### G2/,"## Goals\n### G2")); step("define"); ok("draft","first draft");
+ ok("law","G2.C1","--check","node law.mjs","--files","law.mjs"); ok("baseline","G2.C1"); ok("advance","LOOP");
+ step("build"); ok("shot"); write("add.mjs",module("a + b","Math.abs(x)"));
+ ok("run","--","node --check add.mjs"); ok("ratchet");
+ ok("advance","GATE"); step("gate");
+ ok("recipe","E2E","--cmd","node -e 'process.exit(1)'","--artifacts","stdout","the whole product");
+ ok("run","--e2e");
+ refused(/e2e goal run failed at this gate/,"gate","waive-e2e","no e2e possible");
+ assert.match(ok("advance","LOOP"),/LOOP/);
+ step("loop repair"); ok("advance","GATE"); step("gate again");
+ ok("gate","waive-e2e","no e2e possible at this gate");
 });

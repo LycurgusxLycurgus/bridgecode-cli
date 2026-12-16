@@ -1,4 +1,4 @@
-BRIDGECODE 4.6.4-exp-build-11 — QUICK GUIDE — exp edition (Claude Code root with Codex sub-agents, CLAUDE.md)
+BRIDGECODE 4.6.5 — QUICK GUIDE — exp edition (Claude Code root with Codex sub-agents, CLAUDE.md)
 
 Tell your agent the outcome you want. Bridgecode picks one of four routes and states it on the first line of its reply:
 
@@ -21,7 +21,7 @@ The agent builds in shots: each one aims at every open criterion, core first, bu
 
 MEMORY
 
-agentic/rubric.md is the finish line, agentic/spec.md what the product does, agentic/architecture.md how the code does it, and agentic/default-styles.md the model's taste defaults. The installer never overwrites agentic/. The engine measures test volume and memory size and tells the agent when a budget is crossed.
+agentic/rubric.md contains the Specification and the criteria that evaluate it, agentic/architecture.md how the code does it, and agentic/default-styles.md the model's taste defaults. The installer never overwrites agentic/. The engine measures test volume and memory size and tells the agent when a budget is crossed.
 
 TASTE
 

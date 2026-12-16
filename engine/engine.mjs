@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Bridgecode engine 4.6.4-exp-build-11: the fundamental flow and loop. Shots over the open criteria, goal runs by recorded run recipes,
+// Bridgecode engine 4.6.5: the fundamental flow and loop. Shots over the open criteria, goal runs by recorded run recipes,
 // cheap checks guarding them, laws alone locked; enforces what code can compute and witnesses runs, verdicts, identities and the user's words.
 // Judgment stays with the agents; the user's decisions stay with the user.
 // Vendored from cLoop 1.2.0 (github.com/Lycvrgvs/cLoop, cloop.mjs at 585f9c7afe66d53f37c92a221562021883ae1066)
@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-export const VERSION = '4.6.4-exp-build-11';
+export const VERSION = '4.6.5';
 const NATIVE = { codex: 'spawn_agent', claude: 'Agent tool', exp: 'Agent tool' };
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const sha256 = (x) => crypto.createHash('sha256').update(x).digest('hex');
@@ -21,7 +21,7 @@ const readText = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { ret
 
 // ── Durable memory: fixed sections, rubric lines (also used by the CLI's doctor) ──────────────
 export const MEMORY_SECTIONS = {
-  'agentic/rubric.md': ['Goals', 'Drop', 'Vetoes', 'Backlog'],
+  'agentic/rubric.md': ['Specification', 'Goals', 'Drop', 'Vetoes', 'Backlog'],
   'agentic/spec.md': ['Intent', 'Inputs', 'Behaviour', 'Outputs', 'Constraints', 'Directions', 'Open decisions'],
   'agentic/architecture.md': ['Overview', 'Tree', 'Decisions', 'Vetoes', 'Budgets', 'Harness', 'Unverified rules'],
 };
@@ -50,6 +50,9 @@ export function mechanismIn(property) {
 export function parseRubric(text) { // ## Goals → ### G<n> <objective> → "- G1.C1 | CORE | tags: … | <property> | scope: … | unsupported: … | evidence: …"
   const crit = [], goals = [], errors = [], warnings = [];
   const gl = sectionLines(text, 'Goals');
+  const spec = sectionLines(text, 'Specification');
+  if (spec && (!spec.join('').trim() || headings(text).filter(h => h === 'Specification').length !== 1 || headings(text)[0] !== 'Specification'))
+    errors.push('Use one nonempty ## Specification before ## Goals');
   if (!gl) return { crit, goals, errors: ['add a "## Goals" section'], warnings, hash: null };
   let goal = null;
   for (const raw of gl) {
@@ -82,10 +85,24 @@ export function parseRubric(text) { // ## Goals → ### G<n> <objective> → "- 
   if (crit.length && !crit.some((c) => c.cls === 'CORE')) errors.push('add a CORE criterion');
   const drop = sectionLines(text, 'Drop') || [];
   const norm = (ls) => ls.map((l) => l.trim()).filter((l) => l.startsWith('- ') || l.startsWith('### '));
-  return { crit, goals, errors, warnings, hash: sha256([...norm(gl), '##Drop', ...norm(drop)].join('\n')) };
+  const specification = (spec || []).join('\n').trim();
+  return { crit, goals, errors, warnings, specification, hash: sha256([...(specification ? ['##Specification', specification] : []), ...norm(gl), '##Drop', ...norm(drop)].join('\n')) };
+}
+export function mergeSpecification(rubricText, legacy) {
+  const before = parseRubric(rubricText);
+  if (before.errors.length || sectionLines(rubricText, 'Specification') || checkMemoryShape('agentic/spec.md', legacy).length)
+    throw Error('Reconcile the existing specification or invalid legacy sections before converting.');
+  const body = withoutTokenLine(legacy).replace(/^## /gm, '### ').trim();
+  const merged = rubricText.replace(/^## Goals[ \t]*\r?$/m, () => '## Specification\n' + body + '\n\n## Goals');
+  const after = parseRubric(merged);
+  if (after.specification !== body.replaceAll('\r\n', '\n') || JSON.stringify(before.crit) !== JSON.stringify(after.crit) ||
+      checkMemoryShape('agentic/rubric.md', merged).length) throw Error('Cannot preserve the legacy contract automatically.');
+  return merged;
 }
 export function checkMemoryShape(file, text) {
-  const warnings = [], expected = MEMORY_SECTIONS[file];
+  const sections = MEMORY_SECTIONS[file];
+  const expected = file === 'agentic/rubric.md' && !headings(text).includes('Specification') ? sections.slice(1) : sections;
+  const warnings = [];
   if (!/^TOKENS_USED: ~\d+\s*$/.test(text.split(/\r?\n/).find((l) => l.trim()) ?? '')) warnings.push(`${file}: first line must be TOKENS_USED: ~N (written by the engine's metrics)`);
   const found = headings(text), missing = expected.filter((h) => !found.includes(h)), extra = found.filter((h) => !expected.includes(h));
   if (missing.length) warnings.push(`${file}: missing section(s) ${missing.join(', ')}`);
@@ -139,7 +156,23 @@ export function countCriteria(rubricText) {
   return goals;
 }
 const withoutTokenLine = (t) => t.replace(/^\s*TOKENS_USED:[^\n]*\n?/, '');
-export function computeMetrics(root) {
+function metricContext(root) {
+  const checks = new Set();
+  let protectedState = false;
+  const dir = path.join(root, 'agentic/tasks');
+  if (fs.existsSync(dir)) for (const task of fs.readdirSync(dir, {withFileTypes:true})) {
+    if (!task.isDirectory()) continue;
+    const file = path.join(dir, task.name, 'state.json');
+    if (!fs.existsSync(file)) continue;
+    try {
+      const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (['GATE','ACCEPT'].includes(state.state) || Object.values(state.calls ?? {}).some(c => c.hashes && !c.judged && !c.replacedBy && !['DONE','STOPPED'].includes(state.state))) protectedState = true;
+      for (const law of Object.values(state.laws ?? {})) if (law.lock) for (const p of law.files) checks.add(p);
+    } catch { protectedState = true; }
+  }
+  return { checks, protectedState };
+}
+export function computeMetrics(root, checkFiles = metricContext(root).checks) {
   let config = {}; try { config = JSON.parse(readText(path.join(root, CONFIG_PATH)) ?? '{}'); } catch { config = {}; }
   const isTest = matcher(config.tests ?? TEST_PATTERNS), isExcluded = matcher([...EXCLUDE_PATTERNS, ...(config.exclude ?? [])]);
   const { source, files } = listFiles(root);
@@ -149,7 +182,7 @@ export function computeMetrics(root) {
     if (!ext || !SOURCE.has(ext) || isExcluded(p)) continue;
     let bytes; try { bytes = fs.readFileSync(path.join(root, p)); } catch { continue; }
     if (bytes.includes(0)) continue;
-    const test = isTest(p), bucket = test ? tests : production;
+    const test = isTest(p) || (config.tests == null && checkFiles.has(p)), bucket = test ? tests : production;
     classified[test ? 'tests' : 'production'].push(p); bucket.files++; bucket.loc += nonBlank(bytes.toString('utf8'));
   }
   const mem = (f) => { const t = readText(path.join(root, 'agentic', f + '.md')); return t === null ? null : approxTokens(withoutTokenLine(t)); };
@@ -158,18 +191,19 @@ export function computeMetrics(root) {
   const crossed = [], alerts = [];
   if (ratio > THRESHOLDS.testRatio) crossed.push(`test volume ${pct}% of production LOC (> 90%): run the prune pass toward 30% at the next GATE consolidation`);
   else if (ratio >= THRESHOLDS.testAlert) alerts.push(`test volume ${pct}% of production LOC (alert band 60-90%): give new properties law-level checks, not more examples`);
-  for (const f of ['architecture', 'spec']) {
+  for (const f of ['architecture', 'rubric', 'spec']) {
     const n = tokens[f];
     if (n > THRESHOLDS.memoryTokens) crossed.push(`agentic/${f}.md ~${n} tokens (> 30k): distill toward 9k at the next CONDENSE`);
     else if (n >= THRESHOLDS.memoryAlert) alerts.push(`agentic/${f}.md ~${n} tokens (alert band 18k-30k): one line per entry, remove before adding`);
   }
   return { classified, result: { listing: source, production, tests, ratio: Number.isFinite(ratio) ? Math.round(ratio * 1000) / 1000 : null, tokens, criteria: countCriteria(readText(path.join(root, 'agentic/rubric.md'))), thresholds: THRESHOLDS, alerts, crossed } };
 }
-export function writeMetrics(root, deferHeaders = false) { // metrics.json, and the TOKENS_USED line of each durable file
-  const { result } = computeMetrics(root);
+export function writeMetrics(root, deferHeaders = false, checkFiles) { // metrics.json, and the TOKENS_USED line of each durable file
+  const context = metricContext(root);
+  const { result } = computeMetrics(root, checkFiles ?? context.checks);
   fs.mkdirSync(path.join(root, '.bridgecode'), { recursive: true });
   fs.writeFileSync(path.join(root, METRICS_PATH), JSON.stringify({ t: now(), ...result }, null, 2) + '\n');
-  if (deferHeaders) return result;
+  if (deferHeaders || context.protectedState) return result;
   for (const f of ['rubric', 'spec', 'architecture']) {
     const p = path.join(root, 'agentic', f + '.md'), t = readText(p); if (t === null) continue;
     const body = withoutTokenLine(t), next = `TOKENS_USED: ~${approxTokens(body)}\n` + body;
@@ -183,7 +217,7 @@ export function formatMetrics(m) {
   return [
     `Production: ${m.production.files} files, ${m.production.loc} non-blank LOC`,
     `Tests: ${m.tests.files} files, ${m.tests.loc} non-blank LOC (ratio ${m.ratio === null ? 'n/a' : Math.round(m.ratio * 100) + '%'}; alert 60-90%, prune > 90% toward 30%)`,
-    `Memory: rubric ${t(m.tokens.rubric)} · spec ${t(m.tokens.spec)} · architecture ${t(m.tokens.architecture)} (alert 18k-30k, distill > 30k toward 9k)`,
+    `Memory: rubric ${t(m.tokens.rubric)} · legacy spec ${t(m.tokens.spec)} · architecture ${t(m.tokens.architecture)} (alert 18k-30k, distill > 30k toward 9k)`,
     `Criteria: ${goals.length ? goals.join('; ') : 'no rubric criteria'}`,
     ...m.alerts.map((a) => 'ALERT: ' + a),
     ...(m.crossed.length ? m.crossed.map((c) => 'CROSSED: ' + c) : ['No budget crossed.']),
@@ -264,7 +298,7 @@ export function parseVerdicts(text, ids, cites) { // → { v, fields, incomplete
   return out;
 }
 
-// ══ 4.6.4-exp-build-11: the fundamental flow (DEFINE → LOOP → GATE → ACCEPT) and loop (step back → build → cheap checks → goal run → ratchet) ══
+// ══ 4.6.5: the fundamental flow (DEFINE → LOOP → GATE → ACCEPT) and loop (step back → build → cheap checks → goal run → ratchet) ══
 // Shots aim at all open criteria; each goal is shown by its goal run (a run recipe recorded at DEFINE); only laws get a check
 // written first and locked. Cheap checks guard the goal runs; what is established is not run again until a change touches it.
 // The expensive kit (reviewers, loop-breakers, EXPLORE, planner, full suite, e2e, prune, distill) by computed signal or at the gate.
@@ -571,6 +605,10 @@ function main(argv) {
   }
   const facts = () => { try { return (JSON.parse(readText(path.join(ROOT, CONFIG_PATH)) || '{}').facts || []).map((f, i) => `${i + 1}. ${f.fact}`); } catch { return []; } };
   const coreCards = () => { for (const f of ['CLAUDE.md', 'AGENTS.md']) { const m = /^### CORE CARDS[^\n]*\n([\s\S]*?)(?=^#{2,3} )/m.exec((readText(path.join(ROOT, f)) || '').replace(/\r\n/g, '\n')); if (m) return m[1].trim(); } return null; }; // quoted from the policy, never restated
+  function stageFiles(paths) {
+    const staged = git(['add', '-A', '--', ...paths]);
+    if (staged.code !== 0) die('Git staging failed for ' + paths.join(', ') + '. Resolve the Git error and retry this operation.\n' + (staged.err + staged.out).trim());
+  }
   const commitRefused = (c, then) => die(`the commit was refused, by the repository's commit hook or by Git (the engine never skips hooks), not by a check: ${then}.\n${(c.out + c.err).trim().slice(-3000)}`);
   function locksIntact(s) {
     const moved = Object.entries(s.laws).filter(([, L]) => L.lock).flatMap(([id, L]) => Object.entries(L.lock).filter(([f, h]) => hashFile(f) !== h).map(([f]) => `${f} (${id})`));
@@ -598,6 +636,8 @@ function main(argv) {
     if (!BASH) console.log(`[bridgecode] no bash found: commands run under ${process.platform === 'win32' ? 'cmd.exe, where bash syntax (VAR=x cmd, $VAR, quotes) fails' : '/bin/sh'}. Install ${process.platform === 'win32' ? 'Git for Windows (it brings bash)' : 'bash'}, or name a shell: "shell" in ${CONFIG_PATH}.`);
     return BASH;
   }
+  const shellHint = () => 'Execution shell for engine recipes: ' + (bash() || process.env.ComSpec || '/bin/sh') +
+    '. The host shell can differ. For portable checks use a script such as node check.cjs. Replay the recorded shell or read the retained output directly.';
   function execute(s, kind, command, cwd) {
     const b = bash(), t0 = Date.now(), r = spawnSync(b || command, b ? ['-c', command] : [], { encoding: 'utf8', cwd: cwd || ROOT, maxBuffer: 1 << 28, shell: !b, timeout: 3 * 3600e3 });
     const out = (r.stdout || '') + (r.stderr || ''), code = r.status ?? 1, secs = Math.round((Date.now() - t0) / 100) / 10;
@@ -740,12 +780,18 @@ function main(argv) {
     }
     return notes;
   }
+  function gateDrift(s) {
+    if (head() !== s.best) return 'HEAD differs from BEST. Inspect the branch before verifying.';
+    const paths = productChanged();
+    return paths.length ? 'Changes outside BEST: ' + paths.join(', ') + '. Keep disposable gate inputs under temporary/gate-inputs/ and update the recipe. For intended product changes use ' + CMD + ' advance LOOP --why "<repair reason>".' : '';
+  }
   function gateNeeds(s) {
     const g = s.gate, out = []; if (!g) return ['no gate open'];
+    const drift = gateDrift(s); if (drift) return [drift];
     if (!g.e2e) out.push(s.recipes.E2E ? `the e2e goal run of the whole product on BEST: ${CMD} run --e2e, or ${CMD} gate waive-e2e "<why>"` : `the gate recipe: ${CMD} recipe E2E --cmd "<command>" --artifacts "<paths>" "<why>", then ${CMD} run --e2e; or ${CMD} gate waive-e2e "<why>"`);
     if (!g.laws && Object.values(s.laws).some((L) => L.lock)) out.push(`every locked law check run whole on BEST: ${CMD} run -- "<the cheap checks>" (at the gate no law is carried)`);
     if (!g.suite) out.push(s.runs.some((r) => r.kind === 'suite' && !r.rerun) ? `the suite green on BEST: only what failed or changed since its last green run (${CMD} run --kind suite --rerun "<what>" -- "<command>"), or whole (${CMD} run --kind suite -- "<command>")` : `the whole suite on BEST, once: ${CMD} run --kind suite -- "<command>"`);
-    const scope = reviewScope(s); if (scope.length) out.push(`one fresh reviewer over the computed scope (${scope.join(', ')}): ${CMD} call reviewer, then ${CMD} judge --call <id>`);
+    const scope = reviewScope(s); if (scope.length) out.push(`${roleRows('reviewer').length === 2 ? 'two fresh council reviewers (call reviewer --key A and --key B, judge both)' : 'one fresh reviewer'} over the computed scope (${scope.join(', ')}): ${CMD} call reviewer, then ${CMD} judge --call <id>`);
     if (!g.consolidate) out.push(`the consolidation: ${CMD} gate consolidate "<what was subtracted, or nothing and why>"`);
     if (!g.condense) out.push(`condensation: ${CMD} gate condense "<vetoes, backlog and memory written>"`);
     const o = openIds(s); if (o.length) out.push('criteria open again: ' + o.join(', ') + ` (${CMD} advance LOOP)`);
@@ -757,7 +803,7 @@ function main(argv) {
   function rolesData() {
     if (ROLESDATA) return ROLESDATA;
     let d = {}; try { d = JSON.parse(readText(path.join(HERE, 'roles.json')) || '{}'); } catch {} d.roles = d.roles || {};
-    let o = null; try { o = JSON.parse(readText(path.join(ROOT, '.bridgecode', 'roles.override.json')) || 'null'); } catch { die('.bridgecode/roles.override.json is not valid JSON: fix it ({"<role>": {"model": "…", "effort": "…", "spawn": "…"}}) or remove it'); }
+    let o = null; try { o = JSON.parse((readText(path.join(ROOT, '.bridgecode', 'roles.override.json')) || 'null').replace(/^\uFEFF/, '')); } catch { die('.bridgecode/roles.override.json is not valid JSON: fix it ({"<role>": {"model": "…", "effort": "…", "spawn": "…"}}) or remove it'); }
     for (const [role, x] of Object.entries(o || {})) { if (!ROLES_ALL.includes(role) || !x || typeof x !== 'object') die(`.bridgecode/roles.override.json: unknown role ${role} (known: ${ROLES_ALL.join(', ')})`); d.roles[role] = roleRows(role, d).map((r) => ({ ...r, ...(x.model ? { model: x.model } : {}), ...(x.effort ? { effort: x.effort } : {}), ...(x.spawn ? { spawn: x.spawn } : {}), source: (r.source || 'core') + '+override' })); }
     d.override = !!o; return (ROLESDATA = d);
   }
@@ -826,7 +872,15 @@ function main(argv) {
   const text = (what) => { const t = a.join(' ').trim(); if (!t) die(`give ${what}`); return t; };
   const fresh = () => ({ est: [], estFp: {}, reviewedFp: {}, failCount: {}, regressions: 0, noNew: 0, amends: {}, recipeChanges: {}, kitHandled: [], recipes: {}, laws: {}, shots: [], shot: null, needBlock: false, block: null, runs: [], kit: [], calls: {}, questions: [], gates: [], gate: null, notes: [], backlog: [], vetoes: [], proposals: [] });
   const COMMANDS = {
-    help() { console.log(`Bridgecode engine ${VERSION}. Commands: init <KNOWN_SOLUTION|UNKNOWN_SOLUTION> <slug> "<reason>" · migrate · status [--line] · stepback [--file f] · block "<text>" · solution KNOWN_SOLUTION|UNKNOWN_SOLUTION · draft "<reason>" [--reopen <IDs>] · recipe <G<n>|E2E> --cmd "<command>" [--cwd <dir>] [--artifacts "<paths>"] [--files <globs>] [--assert <IDs>] [--field "<ID>=<named field>"]… [--read "<command that reads the produced artifacts>" --read-files <globs>] "<why>" · law <ID|RT<n>> --check "<command>" --files <f,…> [--covers <globs>] · law <ID> --by-goal "<why its goal run settles it>" · baseline <ID> [--mutant "<what was broken>" --mutant-files <f,…> | --without <the fix's files: as at BEST, new ones absent, restored after>] · amend <ID> [--files <f,…>] "<reason>" · advance <STATE> [--why "<…>"] · shot · shot --reaim "<why the open criteria changed>" · run [--cwd <dir>] -- "<cheap checks; {changed} = product files changed since BEST>" · run --goal [<G,…>] · run --goal <G,…> --override "<why the change cannot affect them>" · run --kind suite [--rerun "<what>"] -- "<command>" · run --e2e · judge <ID> MET|NOT_MET "<evidence>" · ratchet [--partial] · revert "<why>" [--close] · kit <tool> "<reason>" · kit done <n> "<result>" · call <role> [--ids <IDs>] [--worktree] [--key k] · check --call <id> · judge --call <id> · gate waive-e2e|consolidate|condense "<…>" · question [--kind accept|stop|replan|other] "<text>" · answer --q <n> yes|no|yes-but|no-but --quote "<the user's words>" · report · recall <regex> · note|backlog|veto "<…>" · resolve <n> "<…>" · metrics · debug on|off|report · debug record --symptom … --reproduce … --cause … --where work|method|checks|surroundings|other --scope universal|local --fixed yes|no --test yes|no · card <name> · flow · fact "<the fact>" --why "<where it recurred>" · recover · turn (hook). A semi-open refusal names --override "<why>": it is recorded, counted in report and read by the gate's reviewer.`); },
+    'merge-spec'() {
+      // Offer a reviewable conversion, leaving both user-owned inputs untouched.
+      const rubricText = readText(path.join(ROOT, 'agentic/rubric.md'));
+      const legacy = readText(path.join(ROOT, 'agentic/spec.md'));
+      if (!rubricText || !legacy) die('Need both legacy memory files. New projects start with ## Specification in agentic/rubric.md.');
+      try { process.stdout.write(mergeSpecification(rubricText, legacy)); }
+      catch (error) { die(error.message); }
+    },
+    help() { console.log(`Bridgecode engine ${VERSION}. Commands: merge-spec (print combined rubric for review) · init <KNOWN_SOLUTION|UNKNOWN_SOLUTION> <slug> "<reason>" · migrate · status [--line] · stepback [--file f] · block "<text>" · solution KNOWN_SOLUTION|UNKNOWN_SOLUTION · draft "<reason>" [--reopen <IDs>] · recipe <G<n>|E2E> --cmd "<command>" [--cwd <dir>] [--artifacts "<paths>"] [--files <globs>] [--assert <IDs>] [--field "<ID>=<named field>"]… [--read "<command that reads the produced artifacts>" --read-files <globs>] "<why>" · law <ID|RT<n>> --check "<command>" --files <f,…> [--covers <globs>] · law <ID> --by-goal "<why its goal run settles it>" · baseline <ID> [--mutant "<what was broken>" --mutant-files <f,…> | --without <the fix's files: as at BEST, new ones absent, restored after>] · amend <ID> [--files <f,…>] "<reason>" · advance <STATE> [--why "<…>"] · shot · shot --reaim "<why the open criteria changed>" · run [--cwd <dir>] -- "<cheap checks; {changed} = product files changed since BEST>" · run --goal [<G,…>] · run --goal <G,…> --override "<why the change cannot affect them>" · run --kind suite [--rerun "<what>"] -- "<command>" · run --e2e · judge <ID> MET|NOT_MET "<evidence>" · ratchet [--partial] · revert "<why>" [--close] · kit <tool> "<reason>" · kit done <n> "<result>" · call <role> [--ids <IDs>] [--worktree] [--key k] · check --call <id> · judge --call <id> · gate waive-e2e|consolidate|condense "<…>" · question [--kind accept|stop|replan|other] "<text>" · answer --q <n> yes|no|yes-but|no-but --quote "<the user's words>" · report · recall <regex> · note|backlog|veto "<…>" · resolve <n> "<…>" · metrics · debug on|off|report · debug record --symptom … --reproduce … --cause … --where work|method|checks|surroundings|other --scope universal|local --fixed yes|no --test yes|no · card <name> · flow · fact "<the fact>" --why "<where it recurred>" · recover · turn (hook). A semi-open refusal names --override "<why>": it is recorded, counted in report and read by the gate's reviewer.`); },
     flow() { console.log(card('flow')); },
     card() { let t = card(a[0] || 'stepback'); if (activeSlug()) t = t.replace(TEMPLATE.split('\n')[0], header(load())); console.log(t); },
     init() {
@@ -868,6 +922,7 @@ function main(argv) {
       out.push(...repeatedCommands(s));
       const q = s.questions.filter((x) => !x.answer); if (q.length) out.push('OPEN QUESTIONS: ' + q.map((x) => `${x.n} (${x.kind}): ${x.text.slice(0, 120)}`).join(' | '));
       const pr = s.proposals.filter((p) => !p.resolved); if (pr.length) out.push('RUBRIC PROPOSALS: ' + pr.map((p, i) => `${i + 1}. ${p.text.slice(0, 160)}`).join(' | '));
+      out.push(shellHint());
       const rd = rolesData(), rr = Object.entries(rd.roles); if (rr.length) out.push('', 'ROLES (roles.json' + (rd.override ? ' + .bridgecode/roles.override.json' : '') + ')', ...rr.map(([r, rows]) => `- ${r}: ${rows.map((x) => `${x.model} ${x.effort} via ${x.spawn}`).join(' + ')}`), '');
       out.push(`NEXT: ${nextAction(s)}`, reminder(phase(s)), '', 'CARD', card(STATE_CARD[s.state]));
       console.log(out.join('\n'));
@@ -890,13 +945,18 @@ function main(argv) {
     draft() {
       const s = load(), reopen = list(opt('--reopen')), why = text('the reason for the rubric change'), r = rubric(); if (r.errors.length) die('the rubric does not parse: ' + r.errors.join('; '));
       const bad = reopen.filter((id) => !s.est.includes(id)); if (bad.length) die(`--reopen takes established criteria; not established: ${bad.join(', ')}`);
-      const was = parseRubric(git(['show', 'HEAD:agentic/rubric.md']).out).crit, reworded = s.est.filter((id) => !reopen.includes(id) && r.crit.some((c) => c.id === id && was.some((w) => w.id === id && w.raw.trim() !== c.raw.trim())));
+      const prior = parseRubric(git(['show', 'HEAD:agentic/rubric.md']).out);
+      if (prior.specification !== r.specification && s.est.some(id => !reopen.includes(id)))
+        die('Specification changed. Reopen established criteria with --reopen ' + s.est.join(',') + ' and verify against the revised contract.');
+      const was = prior.crit, reworded = s.est.filter((id) => !reopen.includes(id) && r.crit.some((c) => c.id === id && was.some((w) => w.id === id && w.raw.trim() !== c.raw.trim())));
       if (reworded.length) soft(s, `established criteria whose line changed: ${reworded.join(', ')}; their evidence was judged against the old wording: reopen them (--reopen ${reworded.join(',')}) so their goal runs settle the new one`);
-      git(['add', '--', 'agentic/rubric.md']);
+      stageFiles(['agentic/rubric.md']);
       if (git(['diff', '--cached', '--quiet', '--', 'agentic/rubric.md']).code !== 0) { const c = git(['commit', '-q', '-m', `Rubric draft: ${why.slice(0, 72)}\n\n${why}${coAuthor()}`, '--', 'agentic/rubric.md']); if (c.code) commitRefused(c, 'the draft is not recorded; fix what it reports, then draft again'); s.best = head(); }
       s.drafted = true; const gone = s.est.filter((id) => !r.crit.some((x) => x.id === id)); s.est = s.est.filter((id) => !gone.includes(id) && !reopen.includes(id));
       for (const id of [...gone, ...reopen]) { delete s.estFp[id]; delete s.reviewedFp[id]; }
-      save(s, { ev: 'draft', why, hash: r.hash, reopen }); console.log(`rubric draft recorded (${r.hash.slice(0, 12)})${gone.length ? '; no longer in the rubric: ' + gone.join(', ') : ''}${reopen.length ? '; reopened: ' + reopen.join(', ') : ''}. ${counts(s)}.`);
+      const exclusions = r.crit.filter(c => c.unsupported && !/^(none|n\/a|—)$/i.test(c.unsupported)).map(c => [c.id, c.unsupported]);
+      if (exclusions.length) console.log('Check each exclusion against the original request before locking. Remove unsupported assumptions: ' + JSON.stringify(exclusions));
+      save(s, { ev: 'draft', why, hash: r.hash, reopen, exclusions }); console.log(`rubric draft recorded (${r.hash.slice(0, 12)})${gone.length ? '; no longer in the rubric: ' + gone.join(', ') : ''}${reopen.length ? '; reopened: ' + reopen.join(', ') : ''}. ${counts(s)}.`);
     },
     recipe() {
       const s = load(), g = a.shift(), command = opt('--cmd'), cwd = opt('--cwd'), artifacts = opt('--artifacts') || '', fl = list(opt('--files')), read = opt('--read'), rf = list(opt('--read-files')), assert = list(opt('--assert')), fieldArgs = opts('--field'), why = a.join(' ').trim();
@@ -935,6 +995,7 @@ function main(argv) {
       needPrevent(s, 'the baseline run');
       const mutant = opt('--mutant'), mf = list(opt('--mutant-files')), wo = list(opt('--without')); if (!!mutant !== !!mf.length) die('--mutant "<what was broken>" goes with --mutant-files <the files broken on purpose>');
       if (mutant && wo.length) die('one mutant per baseline: --mutant (a deliberate break in place) or --without <files> (the fix taken away: the files as at BEST, new ones absent)');
+      const absent = mf.filter((f) => git(['cat-file', '-e', `HEAD:${f}`]).code !== 0); if (absent.length) die(`--mutant-files restores each file to BEST after the run, so each must exist there; not at BEST: ${absent.join(', ')}. Nothing was run. Break a file that exists at BEST, or take the new file away for the run with ${CMD} baseline ${id} --without ${absent.join(',')} (restored exactly after)`);
       const mfs = mutant ? mf : wo, dirty = changed(); if (mfs.length) { const clean = mfs.filter((f) => !dirty.includes(f)); if (clean.length) die(mutant ? `--mutant-files must hold the deliberate break; unchanged: ${clean.join(', ')}` : `--without takes away a change; unchanged since BEST: ${clean.join(', ')}`); }
       const keep = path.join(files(s.slug).tmp, `mutant-${id}`); // the working copies, kept: a break in place restores to BEST with them saved; --without restores them exactly
       const saved = mfs.map((f) => { const p = path.resolve(ROOT, f), there = fs.existsSync(p); if (there) { fs.mkdirSync(path.dirname(path.join(keep, f)), { recursive: true }); fs.copyFileSync(p, path.join(keep, f)); } return { f, p, there }; });
@@ -948,7 +1009,7 @@ function main(argv) {
       if (mfs.length) fs.writeFileSync(path.join(files(s.slug).tmp, `mutant-${id}.diff`), mutantDiff);
       if (r.ids[id] !== 'fail') { save(s, { ev: 'run', kind: 'baseline', exit: r.exit, secs: r.secs, digest: r.digest }); die(`the baseline must show ${id} failing; got ${r.ids[id] || 'unseen'}. Assert it by name so the output prints it. When the property already holds, break it on purpose in files clean at BEST, then ${CMD} baseline ${id} --mutant "<what was broken>" --mutant-files <f,…>`); }
       let committed = false; // the locked check joins BEST first, so the lock holds what was committed (a commit hook may reformat it), a revert keeps it and the gate's tree stays clean
-      if (head() === s.best) { git(['add', '--', ...L.files]); if (git(['diff', '--cached', '--quiet', '--', ...L.files]).code !== 0) { const c = git(['commit', '-q', '-m', `Law ${id}: check seen failing, locked\n\n${L.check}${coAuthor()}`, '--', ...L.files]); if (c.code) commitRefused(c, `${id} stays unlocked; fix what it reports, then ${CMD} baseline ${id} again`); s.best = head(); committed = true; } }
+      if (head() === s.best) { stageFiles(L.files); if (git(['diff', '--cached', '--quiet', '--', ...L.files]).code !== 0) { const c = git(['commit', '-q', '-m', `Law ${id}: check seen failing, locked\n\n${L.check}${coAuthor()}`, '--', ...L.files]); if (c.code) commitRefused(c, `${id} stays unlocked; fix what it reports, then ${CMD} baseline ${id} again`); s.best = head(); committed = true; } }
       L.baseline = { t: r.t, digest: r.digest, log: r.log, mutant: r.mutant || null }; L.passFp = null; relock(s, id, L.files); L.lockT = now();
       save(s, { ev: 'baseline', id, exit: r.exit, secs: r.secs, digest: r.digest }); console.log(`baseline recorded: ${id} fails as it should; its check files are LOCKED${committed ? ' and committed to BEST' : ''}, and run with every cheap check from now on.`);
     },
@@ -969,7 +1030,10 @@ function main(argv) {
       else if (['DEFINE', 'LOOP', 'GATE', 'REDEFINE'].includes(s.state) && s.needStep === `${s.state} opens`) needPrevent(s, 'advance');
       else if (s.state === 'DEFINE' && to === 'LOOP') { const n = defineNeeds(s); if (n.length) refuse(n.join('; ')); }
       else if (s.state === 'LOOP' && to === 'GATE') { if (s.shot) refuse(`shot ${s.shot.n} is open: ratchet it, or ${CMD} revert "<why>" --close`); const o = openIds(s), due = goalsDue(s); if (!o.length && due.length) refuse(`established goals touched since BEST (${due.join(', ')}): ${CMD} shot, their goal runs, then ratchet; or ${CMD} revert "<why>"`); if (o.length) refuse('the gate is entered when no required criterion is open; open: ' + o.join(', ')); }
-      else if (s.state === 'GATE' && to === 'LOOP') { if (!s.gate.failed && !openIds(s).length) refuse('nothing failed and nothing is open: complete the gate'); }
+      else if (s.state === 'GATE' && to === 'LOOP') { if (!s.gate.failed && !openIds(s).length) {
+          if (!why?.trim() || head() !== s.best || !productChanged().length) refuse(gateDrift(s) || 'nothing failed and nothing is open: complete the gate');
+          s.gate.failed = 'repair changes after BEST: ' + why;
+        } }
       else if (s.state === 'GATE' && to === 'ACCEPT') { const n = gateNeeds(s); if (n.length) refuse(n.join('; ')); }
       else if (s.state === 'ACCEPT' && to === 'DONE') { const q = answered('accept'); if (!q || q.answer !== 'yes') refuse(`the user's yes to acceptance: ${CMD} question --kind accept "<…>"`); }
       else if (s.state === 'ACCEPT' && to === 'LOOP') {}
@@ -1007,10 +1071,20 @@ function main(argv) {
       save(s, { ev: 'shot', n, ids: open }); console.log(`shot ${n} opened, aimed at every open criterion, CORE first: ${open.join(', ')}. Build all or almost all in one sitting, then ${CMD} run -- "<typecheck && lint && affected tests>", ${CMD} run --goal, ${CMD} judge for the named fields, ${CMD} ratchet.${reminder('BUILD')}`);
     },
     run() {
+      const share = a[0] === '--shared-gate' ? opt('--shared-gate') ?? '' : null;
+      const suiteCmd = share === null ? null : opt('--suite-command');
       const s = load(), cwd = opt('--cwd'), kind = opt('--kind') || 'check', e2e = flag('--e2e'), rerun = opt('--rerun');
       let goals = null; const gi = a.indexOf('--goal'); if (gi >= 0) { const v = a[gi + 1]; goals = v && !v.startsWith('-') ? list(v) : []; a.splice(gi, v && !v.startsWith('-') ? 2 : 1); }
       if (a[0] === '--') a.shift(); const command = (a.length > 1 ? a.map(shq) : a).join(' ').trim(); // one string runs as given; several words keep their quoting (bash -c '<script>')
       needPrevent(s, 'a run');
+      if (s.state === 'GATE') { const drift = gateDrift(s); if (drift) die(drift); }
+      if (share !== null) {
+        const recipe = s.recipes.E2E;
+        const locked = Object.values(s.laws).filter(l => l.lock);
+        if (s.state !== 'GATE' || !s.gate || !share.trim() || !suiteCmd || cwd || e2e || goals || rerun || kind !== 'check' ||
+            !recipe || recipe.cwd || recipe.cmd !== suiteCmd || !locked.length || locked.some(l => l.check !== suiteCmd))
+          die('Shared gate requires a reason and identical root E2E, full suite and locked law commands. Otherwise run separately.');
+      }
       if (goals) { // the goal runs: the recipes, engine-run; the root then judges the named fields
         if (s.state !== 'LOOP' || !s.shot) die(`goal runs belong to an open shot: ${CMD} shot`); locksIntact(s);
         const targets = goals.length ? goals : goalsDue(s); if (!targets.length) die('no goal is due'); const none = targets.filter((g) => !s.recipes[g]); if (none.length) die(`no run recipe for ${none.join(', ')}`);
@@ -1039,7 +1113,7 @@ function main(argv) {
       if (e2e) { // the gate recipe
         const r = s.recipes.E2E; if (!r) die(`no gate recipe: ${CMD} recipe E2E --cmd "<command>" "<why>"`);
         const rec = execute(s, 'e2e', r.cmd, r.cwd ? path.resolve(ROOT, r.cwd) : null); rec.artifacts = r.artifacts;
-        if (s.state === 'GATE' && s.gate) { if (rec.empty) s.gate.e2e = null; if (!rec.empty && rec.exit === 0 && rec.head === s.best && !productChanged().length) s.gate.e2e = { t: rec.t, digest: rec.digest, log: rec.log }; else if (rec.exit !== 0) s.gate.failed = `e2e exit ${rec.exit}`; }
+        if (s.state === 'GATE' && s.gate) { s.gate.e2e = null; if (!rec.empty && rec.exit === 0 && rec.head === s.best && !productChanged().length) s.gate.e2e = { t: rec.t, digest: rec.digest, log: rec.log }; else if (rec.exit !== 0) s.gate.failed = `e2e exit ${rec.exit}`; }
         if (rec.exit !== 0) { s.needStep = `the e2e goal run failed (exit ${rec.exit}, ${rec.log})`; s.needBlock = false; }
         save(s, { ev: 'run', kind: 'e2e', exit: rec.exit, secs: rec.secs, digest: rec.digest, tree: rec.tree }); if (!rec.empty && !rec.exit) console.log(`Read the artifacts (${r.artifacts || rec.log}) against the goals.`); return;
       }
@@ -1047,7 +1121,7 @@ function main(argv) {
       if (kind === 'suite') {
         if (rerun && !s.runs.some((r) => r.kind === 'suite' && !r.rerun)) die('--rerun follows a whole suite run in this task: run the whole suite once first');
         const rec = execute(s, 'suite', command, cwd ? path.resolve(ROOT, cwd) : null); rec.rerun = rerun || null;
-        if (s.state === 'GATE' && s.gate) { if (rec.exit === 0 && rec.head === s.best && !productChanged().length) s.gate.suite = { t: rec.t, digest: rec.digest, log: rec.log, rerun: rec.rerun }; else if (rec.exit !== 0) s.gate.failed = `suite exit ${rec.exit}`; }
+        if (s.state === 'GATE' && s.gate) { s.gate.suite = null; if (rec.exit === 0 && rec.head === s.best && !productChanged().length) s.gate.suite = { t: rec.t, digest: rec.digest, log: rec.log, rerun: rec.rerun }; else if (rec.exit !== 0) s.gate.failed = `suite exit ${rec.exit}`; }
         if (rec.exit !== 0) { s.needStep = `suite run failed (exit ${rec.exit}, ${rec.log})`; s.needBlock = false; }
         save(s, { ev: 'run', kind: 'suite', exit: rec.exit, secs: rec.secs, digest: rec.digest, tree: rec.tree, rerun: rec.rerun }); return;
       }
@@ -1058,6 +1132,7 @@ function main(argv) {
         const ch = sinceBest(s);
         cmdline = command.replaceAll('{changed}', ch.map((p) => JSON.stringify(path.relative(at, path.join(ROOT, p)).split(path.sep).join('/'))).join(' ')); console.log(`[bridgecode] {changed}: ${ch.length} file(s) changed since BEST`);
       }
+      let sharedRun;
       const whole = s.state === 'GATE', rec = execute(s, 'check', cmdline, cwd ? at : null), bad = [], carried = [];
       if (rec.exit !== 0) bad.push(`exit ${rec.exit}`);
       const moj = mojibake(s), mojMsg = `text mis-encoded since BEST (UTF-8 read as Windows-1252 and written back; rewrite these lines as UTF-8): ${moj.join('; ')}`;
@@ -1066,13 +1141,31 @@ function main(argv) {
       for (const [check, ids] of Object.entries(Object.entries(s.laws).filter(([, L]) => L.lock).reduce((m, [id, L]) => ((m[L.check] ??= []).push(id), m), {}))) {
         resetFp(); if (!whole && ids.every((id) => s.laws[id].passFp && s.laws[id].passFp === lawFp(s, id))) { for (const id of ids) rec.ids[id] = 'pass'; carried.push(...ids); continue; } // nothing it covers changed since it passed
         const lr = execute(s, 'law', check); s.runs.pop();
+        if (share !== null) {
+          sharedRun = lr;
+          if (lr.exit !== 0 || ids.some(id => lr.ids[id] !== 'pass') || Object.values(lr.ids).includes('fail') ||
+              lr.tree !== rec.tree || lr.head !== s.best || gateDrift(s)) bad.push('Shared gate needs every passing assertion on unchanged BEST');
+        }
         for (const id of ids) { const v = lr.ids[id]; rec.ids[id] = v || 'unseen'; if (!v) bad.push(`${id} unseen (${lr.log})`); else if (v === 'fail' && (s.est.includes(id) || id.startsWith('RT'))) bad.push(`${id} fails (${lr.log})`); else if (v === 'pass') s.laws[id].passFp = lawFp(s, id); }
       }
       if (carried.length) console.log(`[bridgecode] law checks carried (nothing they cover changed since they passed): ${carried.join(', ')}`);
+      if (sharedRun) {
+        sharedRun.basis = share;
+        rec.sharedGate = sharedRun;
+        if (!bad.length) {
+          const proof = { t: sharedRun.t, digest: sharedRun.digest, log: sharedRun.log, basis: share };
+          s.gate.e2e = { ...proof };
+          s.gate.suite = { ...proof, rerun: null };
+          console.log('Fresh shared gate evidence: ' + sharedRun.log + '. Read the whole output against the goal.');
+        } else {
+          s.gate.e2e = s.gate.suite = s.gate.laws = null;
+          s.gate.failed = 'shared gate evidence failed';
+        }
+      }
       rec.ok = !bad.length; rec.lawsWhole = whole;
-      if (whole && rec.ok && s.gate && rec.head === s.best && !productChanged().length) s.gate.laws = { t: rec.t, log: rec.log };
+      if (whole && s.gate) s.gate.laws = rec.ok && rec.head === s.best && !productChanged().length ? { t: rec.t, log: sharedRun?.log ?? rec.log } : null;
       if (!rec.ok) { s.needStep = `cheap checks failed: ${bad.join('; ')}`; s.needBlock = false; }
-      save(s, { ev: 'run', kind: 'check', exit: rec.exit, ok: rec.ok, secs: rec.secs, digest: rec.digest, tree: rec.tree, ids: rec.ids });
+      save(s, { ev: 'run', kind: 'check', sharedGate: rec.sharedGate, exit: rec.exit, ok: rec.ok, secs: rec.secs, digest: rec.digest, tree: rec.tree, ids: rec.ids });
       console.log(rec.ok ? `\nCheap checks green. Next: ${nextAction(s)}` : `\nThe cheap checks failed (${bad.join('; ')}): the full step back on the failure, then the debug sub-loop. After the fix, rerun only what failed and what the fix touched. The whole runs again at the gate.${reminder('DEBUG')}`);
     },
     judge() {
@@ -1101,7 +1194,7 @@ function main(argv) {
       if (!passed.length && open.length) die(`nothing new is MET: repair, or ${CMD} revert "<why>"`);
       const paths = productChanged(), last = cheapGreen(s, tree);
       if (paths.length) {
-        for (const p of paths) git(['add', '-A', '--', p]);
+        for (const p of paths) stageFiles([p]);
         const msg = `Ratchet shot ${sh0.n}: ${passed.join(', ')}${rest.length ? ' (partial; open: ' + rest.join(', ') + ')' : ''}\n\nGoal runs: ${due.map((g) => `${g} ${goalRun(s, g).digest}`).join(', ') || 'none'}; cheap checks ${last.digest}${coAuthor()}`;
         const held = Object.entries(s.laws).filter(([, L]) => L.lock).flatMap(([id, L]) => Object.entries(L.lock).filter(([f, h]) => paths.includes(f) && hashFile(f) === h).map(([f]) => [id, f]));
         const c = git(['commit', '-q', '-m', msg, '--', ...paths]); if (c.code) commitRefused(c, 'nothing was ratcheted; fix what it reports, then ratchet again');
@@ -1143,12 +1236,23 @@ function main(argv) {
       if (!ROLES_ALL.includes(role)) die('call <' + ROLES_ALL.join('|') + '> [--ids <IDs>] [--worktree] [--key k]');
       if (role === 'reviewer' && s.state === 'GATE') { const scope = reviewScope(s), miss = scope.filter((id) => !ids.includes(id)); if (!ids.length) ids = scope; else if (miss.length) die(`the gate's reviewer covers the computed scope; missing: ${miss.join(', ')}`); }
       if (!ids.length) ids = s.shot ? s.shot.ids : openIds(s); if (!ids.length) die('--ids <IDs>');
+      const council = role === 'reviewer' && s.state === 'GATE' && roleRows(role).length === 2;
+      let seat;
+      if (council) {
+        const scope = reviewScope(s);
+        if (!scope.length || ids.length !== scope.length) die('Use the exact outstanding council review scope');
+        ids = scope;
+        const pair = s.gate.pair ??= {};
+        seat = Object.keys(pair).find(k => key && s.calls[pair[k]].key === key) ||
+          (!pair.A ? 'A' : !pair.B ? 'B' : null);
+        if (!seat || s.calls[pair[seat]]?.judged) die('Both council seats must be judged once. Retry an unfinished seat with its original --key.');
+      }
       const id = crypto.randomBytes(4).toString('hex'), dir = path.join(files(s.slug).tmp, 'runs', id); fs.mkdirSync(dir, { recursive: true });
-      if (role === 'reviewer') for (const [old, c] of Object.entries(s.calls || {})) if (c.role === 'reviewer' && !c.judged && !c.replacedBy && c.ids.some((x) => ids.includes(x))) { c.replacedBy = id; console.log(`[bridgecode] call ${old} is replaced by ${id} (same criteria; it is no longer open)`); }
+      if (role === 'reviewer') for (const [old, c] of Object.entries(s.calls || {})) if (c.role === 'reviewer' && (!council || c.seat === seat) && !c.judged && !c.replacedBy && c.ids.some((x) => ids.includes(x))) { c.replacedBy = id; console.log(`[bridgecode] call ${old} is replaced by ${id} (same criteria; it is no longer open)`); }
       let worktree = null;
       if (wt) { worktree = path.join(files(s.slug).tmp, 'wt', id); const r = git(['worktree', 'add', '-q', '-b', `bc/${s.slug}-${id}`, worktree, s.best]); if (r.code) die((r.out + r.err).trim()); }
-      const row = roleRow(s, role), crit = required().filter((c) => ids.includes(c.id)), goals = [...new Set(crit.map((c) => c.goal))];
-      const parts = [card(ROLE_CARD[role]), '', '## Criteria in scope (quoted)', ...crit.map((c) => c.raw)];
+      const row = council ? roleRows(role)[seat === 'A' ? 0 : 1] : roleRow(s, role), crit = required().filter((c) => ids.includes(c.id)), goals = [...new Set(crit.map((c) => c.goal))];
+      const parts = [card(ROLE_CARD[role]), '', shellHint(), '', '## Criteria in scope (quoted)', ...crit.map((c) => c.raw)];
       if (role === 'reviewer' && s.state === 'GATE') {
         if (s.unchangedFields?.length) parts.push('', unchangedNote(s));
         parts.push(...repeatedCommands(s));
@@ -1163,7 +1267,8 @@ function main(argv) {
       if (role === 'reviewer') parts.push('', '## Part 2: the verdict JSON (the reply contract)', verdictContract(ids));
       parts.push('', `## Where`, worktree ? `Your worktree: ${worktree} (branch bc/${s.slug}-${id}, from BEST ${s.best.slice(0, 7)}).` : `The repository root ${ROOT} at BEST ${s.best.slice(0, 7)}. ${role === 'reviewer' || role === 'planner' ? 'Read-only: change no tracked file.' : 'Work in place; the root ratchets.'}`, '', '## Assignment');
       fs.writeFileSync(path.join(dir, 'packet.md'), parts.join('\n') + '\n');
-      s.calls[id] = { role, ids, key, t: now(), worktree, best: s.best, fps: Object.fromEntries(crit.map((c) => [c.id, checked(s, c) ? 'law' : goalFp(s, c.goal)])), status: role === 'reviewer' || role === 'planner' ? sha256(productChanged().join('\n') + treeDigest()) : null, head: head(), hashes: role === 'reviewer' || role === 'planner' ? Object.fromEntries(productChanged().map((f) => [f, hashFile(f)])) : null, requested: row };
+      if (council) s.gate.pair[seat] = id;
+      s.calls[id] = { role, ids, key: council ? key || seat : key, seat, t: now(), worktree, best: s.best, fps: Object.fromEntries(crit.map((c) => [c.id, checked(s, c) ? 'law' : goalFp(s, c.goal)])), status: role === 'reviewer' || role === 'planner' ? sha256(productChanged().join('\n') + treeDigest()) : null, head: head(), hashes: role === 'reviewer' || role === 'planner' ? Object.fromEntries(productChanged().map((f) => [f, hashFile(f)])) : null, requested: row };
       save(s, { ev: 'call', id, role, ids, worktree: !!worktree });
       const spawn = /codex/i.test(row.spawn || '') ? `cd ${worktree || ROOT} && codex exec -m ${row.model} -c model_reasoning_effort=${row.effort} -s ${role === 'reviewer' || role === 'planner' ? 'read-only' : 'workspace-write'} --json -o "${path.join(dir, 'out.md')}" "Read ${path.join(dir, 'packet.md')} and follow it." < /dev/null > "${path.join(dir, 'events.jsonl')}"` : `Agent tool: model ${row.model}, effort ${row.effort}, prompt "Read ${path.join(dir, 'packet.md')} and follow it."; save its final reply verbatim as ${path.join(dir, 'out.md')}`;
       const resume = /codex/i.test(row.spawn || '') ? `\nresume (to answer its question; codex keeps neither model nor sandbox unless given again): cd ${worktree || ROOT} && codex exec resume <thread_id from events.jsonl> -m ${row.model} -c model_reasoning_effort=${row.effort} -c sandbox_mode="${role === 'reviewer' || role === 'planner' ? 'read-only' : 'workspace-write'}" --json -o "${path.join(dir, 'out.md')}" - < <your message file> >> "${path.join(dir, 'events.jsonl')}"` : '';
@@ -1172,7 +1277,16 @@ function main(argv) {
     check() {
       const s = load(), id = opt('--call'), c = s.calls[id]; if (!c) die('check --call <id>');
       const out = readText(path.join(files(s.slug).tmp, 'runs', id, 'out.md')); if (!out) die(`no reply saved at temporary/${s.slug}/runs/${id}/out.md`);
-      const sb = stepbackProblems(out); c.stepback = sb.length ? sb : 'ok'; save(s, { ev: 'call-check', id, stepback: c.stepback });
+      const sb = stepbackProblems(out); c.stepback = sb.length ? sb : 'ok';
+      const digest = sha256(out);
+      const attempts = c.attempts ??= [];
+      if (attempts.at(-1)?.digest !== digest) {
+        const file = path.join(files(s.slug).tmp, 'runs', id, 'reply-' + digest + '.md');
+        if (!fs.existsSync(file)) fs.writeFileSync(file, out, {flag:'wx'});
+        if (sha256(fs.readFileSync(file, 'utf8')) !== digest) die('Saved reply differs from its digest');
+        attempts.push({t:now(), digest, file:rel(file), stepback:c.stepback});
+      }
+      save(s, { ev: 'call-check', id, stepback: c.stepback, digest, file: attempts.at(-1).file });
       if (sb.length) console.log(`REPLY ${id} LACKS THE FULL STEP BACK: ${sb.join('; ')} (the packet asks for it: call again once with the assigned model)`);
       if (c.role !== 'reviewer') return console.log(`reply ${id} saved (${c.role})${sb.length ? '' : ', step back present'}`);
       const p = parseVerdicts(out, c.ids, null), warn = citesMissing(out, c.worktree);
@@ -1182,6 +1296,7 @@ function main(argv) {
     gate() {
       const s = load(), sub = a.shift(), t = a.join(' ').trim(); if (s.state !== 'GATE' || !s.gate) die('no gate open');
       if (!['waive-e2e', 'consolidate', 'condense'].includes(sub) || !t) die('gate waive-e2e|consolidate|condense "<…>"');
+      if (sub === 'waive-e2e') { const failed = s.runs.find((r) => r.t >= s.gate.t && ((r.kind === 'e2e' && r.exit !== 0) || (r.sharedGate && r.ok === false))); if (failed) die(`an e2e goal run failed at this gate (${failed.log}): a failure is not waived. Repair it in LOOP (${CMD} advance LOOP), or run ${CMD} run --e2e again on BEST`); }
       if (sub === 'waive-e2e') s.gate.e2e = { waived: t }; else s.gate[sub] = { t: now(), text: t };
       save(s, { ev: 'gate-' + sub, text: t }); console.log(`gate ${sub} recorded. Still needed: ${gateNeeds(s).join('; ') || 'nothing'}`);
     },
@@ -1214,8 +1329,9 @@ function main(argv) {
       if (slug && fs.existsSync(files(slug).state)) lockState(files(slug).state);
       const s = slug && JSON.parse(readText(files(slug).state) || 'null');
       const calls = s ? openReadOnlyCalls(s) : [];
-      const m = writeMetrics(ROOT, calls.length > 0);
-      const notice = calls.length ? `TOKENS_USED header lines wait for read-only call ${calls.join(', ')} to close. Run metrics again afterwards.` : '';
+      const protectedState = ['GATE', 'ACCEPT'].includes(s?.state);
+      const m = writeMetrics(ROOT, protectedState || calls.length > 0);
+      const notice = calls.length ? `TOKENS_USED header lines wait for read-only call ${calls.join(', ')} to close. Run metrics again afterwards.` : protectedState ? 'Metrics recorded without editing memory during verification or acceptance.' : '';
       console.log(flag('--json') ? JSON.stringify(notice ? { ...m, notice } : m, null, 2) : [formatMetrics(m), notice].filter(Boolean).join('\n'));
     },
     debug() {
@@ -1257,15 +1373,35 @@ function main(argv) {
     if (c.replacedBy) die(`${id} was replaced by call ${c.replacedBy}: judge that one`);
     if (sb.length) console.log(`[bridgecode] ${id}'s step back is incomplete (${sb.join('; ')}); its verdicts are complete, and they decide`);
     if (!c.worktree && c.status && sha256(productChanged().join('\n') + treeDigest()) !== c.status) { const now = productChanged(), was = c.hashes || {}, moved = [...new Set([...now, ...Object.keys(was)])].filter((f) => was[f] !== (now.includes(f) ? hashFile(f) : undefined)); die(`the tree changed while read-only call ${id} ran${c.head && c.head !== head() ? ` (HEAD moved from ${c.head.slice(0, 7)})` : ''}${moved.length ? `: ${moved.slice(0, 12).join(', ')}` : ''}. Its reading may not match: call again; edit nothing while a read-only call is open`); }
+    if (c.judged) die('Reviewer already judged: ' + id);
+    const pair = s.gate?.pair;
+    if (c.seat && (!pair || pair[c.seat] !== id || c.best !== s.best)) die('Stale council seat');
+    if (!c.seat && s.state === 'GATE' && roleRows('reviewer').length === 2) die('Use fresh council calls for this gate');
     const who = identity(s, id); c.identity = who; c.judged = now();
     if (c.requested.model !== 'root' && who.model && normModel(who.model) !== normModel(c.requested.model)) die(`${id} ran ${who.model} (${who.how}); roles assign ${c.requested.model}: call again with the assigned model`);
+    if (c.seat) {
+      c.verdicts = {...p.v};
+      const peer = s.calls[pair[c.seat === 'A' ? 'B' : 'A']];
+      if (!peer?.judged) {
+        for (const text of p.rubricLines) s.proposals.push({ text, resolved: null });
+        save(s, {ev:'council-verdict', call:id, seat:c.seat, verdicts:c.verdicts, identity:who});
+        console.log('Council verdict retained. Awaiting the other independent seat. Identity: ' + (who.model || who.how));
+        return;
+      }
+      if (peer.status !== c.status || JSON.stringify(peer.ids) !== JSON.stringify(c.ids)) die('Council evidence differs between seats');
+      for (const k of c.ids) if (peer.verdicts[k] !== p.v[k]) p.v[k] = 'UNVERIFIED';
+    }
     const met = Object.entries(p.v).filter(([, v]) => v === 'MET').map(([k]) => k), notMet = Object.entries(p.v).filter(([, v]) => v === 'NOT_MET').map(([k]) => k);
     for (const [k, v] of Object.entries(p.v)) if (v === 'UNVERIFIED') delete s.reviewedFp[k];
     const lost = notMet.filter((k) => s.est.includes(k)); s.est = s.est.filter((k) => !lost.includes(k)); for (const k of notMet) { s.failCount[k] = (s.failCount[k] || 0) + 1; delete s.reviewedFp[k]; delete s.estFp[k]; } if (lost.length) s.regressions = (s.regressions || 0) + 1;
     for (const k of met) s.reviewedFp[k] = c.fps ? c.fps[k] : null;
     const gained = met.filter((k) => !s.est.includes(k)); s.est.push(...gained);
     for (const r of p.rubricLines) s.proposals.push({ text: r, resolved: null });
-    if (s.state === 'GATE' && s.gate) { s.gate.review = { call: id, met, notMet, t: now() }; if (notMet.length) s.gate.failed = 'reviewer NOT_MET: ' + notMet.join(', '); }
+    if (s.state === 'GATE' && s.gate) { s.gate.review = { call: id, ...(c.seat ? { calls: [pair.A,pair.B] } : {}), met, notMet, t: now() };
+      if (c.seat) {
+        delete s.gate.pair;
+        if (Object.values(p.v).includes('UNVERIFIED')) console.log('Council unresolved. Compare the disputed claims against new evidence before calling both seats on the remaining scope.');
+      } if (notMet.length) s.gate.failed = 'reviewer NOT_MET: ' + notMet.join(', '); }
     if (notMet.length) { s.needStep = 'the review found NOT_MET'; s.needBlock = false; }
     save(s, { ev: 'judge', call: id, met, notMet, lost, gained, identity: who });
     console.log(`judged ${id} (${who.model || 'model unverified: ' + who.how}): MET ${met.join(', ') || 'none'}; NOT_MET ${notMet.join(', ') || 'none'}${lost.length ? '; reopened: ' + lost.join(', ') : ''}${gained.length ? '; newly established: ' + gained.join(', ') : ''}. ${counts(s)}.`);
