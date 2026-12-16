@@ -1,8 +1,8 @@
-# Bridgecode 4.6.4-exp-build-11
+# Bridgecode 4.6.5
 
-**Experimental prerelease, iteration 11.** Bridgecode directs Codex and Claude Code through a task from goal definition to acceptance. The engine records commands, evidence and decisions. Specialists load on demand. The CLI requires Node.js 22+ and Git and adds no runtime dependencies to your project.
+**Stable release.** Bridgecode directs Codex and Claude Code through a task from goal definition to acceptance. The engine records commands, evidence and decisions. Specialists load on demand. The CLI requires Node.js 22+ and Git and adds no runtime dependencies to your project.
 
-[Download the tested tarball](https://github.com/LycurgusxLycurgus/bridgecode-cli/releases/download/v4.6.4-exp-build-11/bridgecode-cli-4.6.4-exp-build-11.tgz) or clone the matching tag below. To use the archive, extract it with `tar -xzf bridgecode-cli-4.6.4-exp-build-11.tgz` in an empty directory and use the absolute path of the extracted `package` directory wherever the guide says `<clone>`. Keep that directory in place for hooks.
+[Download the tested tarball](https://github.com/LycurgusxLycurgus/bridgecode-cli/releases/download/v4.6.5/bridgecode-cli-4.6.5.tgz) or clone the matching tag below. To use the archive, extract it with `tar -xzf bridgecode-cli-4.6.5.tgz` in an empty directory and use the absolute path of the extracted `package` directory wherever the guide says `<clone>`. Keep that directory in place for hooks.
 
 ## For agents: install
 
@@ -11,7 +11,7 @@ Read this README completely and inspect the target project before acting. Instal
 **1. Install from GitHub.** Bridgecode 4.6 is installed from a clone of this repository. npm holds `@bridgecode/cli` up to 4.3.2 as a record; 4.6 and later are not published there.
 
 ```sh
-git clone --branch v4.6.4-exp-build-11 --depth 1 https://github.com/LycurgusxLycurgus/bridgecode-cli.git <clone>
+git clone --branch v4.6.5 --depth 1 https://github.com/LycurgusxLycurgus/bridgecode-cli.git <clone>
 cd <the target project>
 node <clone>/bin/bridgecode.mjs install --project . --edition codex --dry-run
 node <clone>/bin/bridgecode.mjs install --project . --edition codex
@@ -76,7 +76,7 @@ node <clone>/bin/bridgecode.mjs doctor --project .
 
 `update` keeps the installed edition and extensions. `--extension` on `update` replaces the extension set and `--no-extensions` clears it. Changing the edition is an uninstall and a fresh install (`uninstall`, then `install --edition …`); both preserve `agentic/`.
 
-Finish active tasks before changing versions. For an archive installation, keep the CLI at its original path and use the new version for both update and doctor.
+Finish active tasks with their original engine before changing versions; this includes tasks started on 4.6.4-exp-build-11 or the local evaluation build 12. For an archive installation, keep the CLI at its original path and use the new version for both update and doctor.
 
 ## The flow
 
@@ -111,6 +111,12 @@ THE FUNDAMENTAL LOOP: step back → build → cheap checks → goal run → ratc
 Transitions: DEFINE→LOOP (rubric parses, a recipe per goal, laws locked) · LOOP→GATE (nothing required open) · GATE→LOOP (a failure, or a criterion reopened) · GATE→ACCEPT (the gate complete) · ACCEPT→DONE (the user's yes) · ACCEPT→LOOP · any→REDEFINE (--why) · REDEFINE→DEFINE|LOOP (the user's decision) · →STOPPED (the user's yes to stopping).
 ```
 <!-- flow:end -->
+
+## Specification and gate
+
+New projects put the user contract under `## Specification` before `## Goals` in `agentic/rubric.md`. Architecture stays separate. Changing the specification reopens established criteria. For a project with a legacy `agentic/spec.md`, run `node .bridgecode/engine/engine.mjs merge-spec` to print a proposed combined file for review. The command changes no files. Verify obligations and criterion IDs before adopting the proposal and retiring the old spec. Keep conflicting sources for reconciliation.
+
+At the gate, follow the installed gate card and keep temporary inputs under `temporary/gate-inputs/`. `run --shared-gate` runs the E2E, full-suite and locked-law obligations once, fresh, and only when the three commands are identical, the scope is complete and every locked ID has a positive result. Run independent checks separately when they establish different properties. In the 108-case controlled trial, the shared run launched 108 CLI processes instead of 324, 66.7% fewer. No overall time or cost saving is claimed.
 
 ## What is installed
 
@@ -162,4 +168,6 @@ npm test
 npm run test:release -- --output release
 ```
 
-After changing the engine flow, run `node tools/flow-diagram.mjs` to refresh the diagram. The release test packs once and tests the archive in disposable projects. A matching `v<version>` tag triggers the GitHub workflow, which attaches that tested archive to the prerelease.
+After changing the engine flow, run `node tools/flow-diagram.mjs` to refresh the diagram. The release test packs once and tests the archive in disposable projects.
+
+A `v<version>` tag that matches `package.json` triggers the GitHub workflow. It needs a `## <version>` section in `CHANGELOG.md` that is not marked candidate, and publishes that section as the release notes. A version without a `-` suffix (`v4.6.5`) becomes a stable release and the latest. A suffixed version (`v4.6.4-exp-build-11`) becomes a prerelease and never the latest. The release stays a draft until the tested archive is uploaded and downloads byte-identical, so no published release lacks its archive. Check the notes and the kind locally with `node scripts/release-plan.mjs v<version> <notes-file>`.

@@ -1,5 +1,18 @@
 # Changelog
 
+## 4.6.5
+
+Stable release. Consolidates the changes from the local evaluation build 12.
+
+- The user's contract goes under `## Specification` at the top of `agentic/rubric.md`. `merge-spec` prints a reviewable merge of a legacy `agentic/spec.md` and changes no files. Changing the specification reopens established criteria.
+- Gate evidence is reset on every rerun. The gate refuses runs and acceptance while HEAD differs from BEST or product files changed. Intended repairs go back through `advance LOOP --why`.
+- `run --shared-gate` uses one fresh run for the E2E, full-suite and locked-law obligations, only when the three commands are identical. In the 108-case controlled trial, one shared run launched 108 CLI processes. Running the three identical gate obligations separately would launch 324, so the shared run launches 66.7% fewer. This is the only saving claimed. No overall time or cost saving is claimed.
+- Two configured reviewers form a council. Each seat is judged once, and a disagreement leaves the criterion unverified.
+- Git staging errors stop drafts, baselines and ratchets. Every checked delegate reply is kept, named by its digest. Metrics leave memory files untouched during GATE and ACCEPT. A UTF-8 BOM in `roles.override.json` is accepted.
+- `baseline --mutant-files` refuses, before running anything, a file that does not exist at BEST. Restoring such a file used to fail after the check had run. The refusal suggests `--without` for new files.
+- `gate waive-e2e` is refused once an e2e run has failed at the current gate. Repair the failure in LOOP instead.
+- Releases: a stable tag publishes as the latest GitHub release and a prerelease tag stays a prerelease. Each release stays a draft until its tested archive downloads intact. The release notes are this file's section for the version.
+
 ## 4.6.4-exp-build-11 (iteration 11, experimental)
 
 - Route tracked tasks by whether the solution is known. DEFINE records goal recipes and laws. LOOP checks open criteria and saves verified progress before GATE and ACCEPT.

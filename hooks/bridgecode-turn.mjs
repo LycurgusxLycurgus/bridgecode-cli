@@ -15,9 +15,9 @@ const ENGINE = '.bridgecode/engine/engine.mjs';
 function emit(event, context) {
   process.stdout.write(JSON.stringify({hookSpecificOutput:{hookEventName:event,additionalContext:context}}));
 }
-function reminder(state, task, crossed, alerts) {
+function reminder(state, task, crossed, alerts, overridden) {
   const base = `BRIDGECODE ${state.version} (${state.edition ?? 'codex'}) ACTIVE. Open every reply that starts or continues work with BRIDGECODE: <ASSESS|DIRECT|KNOWN_SOLUTION|UNKNOWN_SOLUTION> — <reason>. Task work runs through node ${ENGINE}: status → act by the state's card → record through the engine; a refusal names what is missing and the command that provides it: meet it or step back, never route around it; never edit agentic/tasks/ by hand. The loop: a shot aimed at every open criterion, CORE first, built in one sitting → cheap checks (run) → goal runs by the recorded recipes (run --goal, judge) → ratchet; a failure goes through the debug sub-loop. The full step back, written as an analysis of the problem, with the one-block, opens every shot and follows every failure. Expensive tools (reviewers, loop-breakers, EXPLORE, planner, suite, e2e) only by signal or at the gate. Read the specialists status names before the decision they govern.`;
-  const lines = [...(task ? ['Active task: ' + task] : []), ...(state.extensions?.length ? state.extensions.map(e => 'Extension ' + e.turnLine) : ['No extensions: every role is a fresh clone of the root model.'])];
+  const lines = [...(task ? ['Active task: ' + task] : []), ...(overridden ? ['Project roles.override.json present. Use engine status and call for effective assignments before dispatch.'] : state.extensions?.length ? state.extensions.map(e => 'Extension ' + e.turnLine) : ['No extensions: every role is a fresh clone of the root model.'])];
   const over = crossed.map(c => 'Budget crossed: ' + c), alert = alerts.map(a => 'Budget alert: ' + a);
   // Within MAX: drop alert details first, then crossing details, never the base, the task line or the extension lines.
   for (const budgets of [[...over, ...alert], [...over, ...(alerts.length ? [`Budget alerts: ${alerts.length}; run node ${ENGINE} metrics.`] : [])], [`Budgets: ${crossed.length} crossed, ${alerts.length} in an alert band; run node ${ENGINE} metrics.`]]) {
@@ -55,7 +55,8 @@ async function main() {
   const list=v=>Array.isArray(v)?v.filter(c=>typeof c==='string').map(c=>c.slice(0,200)):[];
   try{const m=JSON.parse(await readFile(path.join(root,'.bridgecode/metrics.json'),'utf8'));crossed=list(m.crossed);alerts=list(m.alerts);}catch{crossed=[];alerts=[];}
   const prompt=name==='UserPromptSubmit'&&typeof event.prompt==='string'?event.prompt:'';
-  const turn=reminder(state,engineTurn(root,prompt,event.permission_mode),crossed,alerts);
+  const overridden=await lstat(path.join(root,'.bridgecode/roles.override.json')).then(()=>true,e=>e.code!=='ENOENT');
+  const turn=reminder(state,engineTurn(root,prompt,event.permission_mode),crossed,alerts,overridden);
   if(name==='UserPromptSubmit')emit(name,turn);
   else if((state.edition??'codex')!=='codex'){ // Claude Code re-reads CLAUDE.md after compaction; the state's cards and specialists come from the engine
     const st=spawnSync(process.execPath,[path.join(root,ENGINE),'status'],{cwd:root,encoding:'utf8',timeout:8000});

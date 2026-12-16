@@ -31,6 +31,13 @@ test(`${edition} hook with ${extensions.length?extensions.join("+"):"no extensio
  assert.ok(log.some(l=>l.ev==="prompt"&&l.text==="yes, keep the CSV format"&&l.digest),"the prompt is in the task's log");
  const state=JSON.parse(await readFile(path.join(root,".bridgecode/installation.json"),"utf8"));
  for(const e of state.extensions)assert.ok(heart.additionalContext.includes(e.turnLine),e.id);
+ if(extensions.length){
+   await writeFile(path.join(root,".bridgecode/roles.override.json"),JSON.stringify({reviewer:{model:"trial-override",effort:"medium"}}));
+   const context=run({hook_event_name:"UserPromptSubmit",prompt:"check assignments"}).hookSpecificOutput.additionalContext;
+   assert.match(context,/roles.override.json/);
+   for(const e of state.extensions)assert.ok(!context.includes(e.turnLine));
+   await import("node:fs/promises").then(fs=>fs.unlink(path.join(root,".bridgecode/roles.override.json")));
+ }
  // Over the bound, alert details go first and crossing details second; base, task and extension lines always stay.
  const ctx=heart.additionalContext;
  if(ctx.includes("Budgets: 2 crossed, 1 in an alert band;"))assert.ok(!ctx.includes("Budget crossed: ")&&!ctx.includes("Budget alert"),"the one-line summary alone");
