@@ -3,14 +3,14 @@
   "profile": "cheap",
   "source": {
     "package": "cheapGPT",
-    "version": "1.10.4",
-    "commit": "22efe47a9d05eb6c1a99892257bc04d4b43899c3",
+    "version": "1.11.0",
+    "commit": "7da89f660893a0aeb2622a3f407bc9f5087bde03",
     "file": "editions/<edition>/profiles/roles.json"
   },
   "editions": {
     "codex": {
       "root": "gpt-6.1-sol medium",
-      "turnLine": "CHEAPGPT cheap: builders build (dynamic gpt-6.1-terra medium, mechanical gpt-6-luna max, via spawn_agent) from handoffs that quote the criterion; the root decides, runs every real run through the engine and merges.",
+      "turnLine": "CHEAPGPT cheap (1.11.0): builders (dynamic gpt-6.1-terra medium, mechanical gpt-6-luna max, via spawn_agent) build from briefs that quote the criterion, the settled decisions and the proof; open choices return to the root, who runs every real run through the engine.",
       "rows": [
         {
           "role": "builder-dynamic",
@@ -38,7 +38,7 @@
         },
         {
           "role": "reviewer",
-          "model": "gpt-6.1-sol",
+          "model": "gpt-6.1-terra",
           "effort": "medium",
           "spawn": "spawn_agent",
           "context": "fresh",
@@ -55,8 +55,8 @@
       ]
     },
     "claude": {
-      "root": "Opus 5.5 medium",
-      "turnLine": "CHEAPGPT cheap: builders build (dynamic Sonnet 5.5 medium, mechanical Haiku 5.5 xhigh, via the Agent tool) from handoffs that quote the criterion; the root decides, runs every real run through the engine and merges.",
+      "root": "Sonnet 5.5 medium",
+      "turnLine": "CHEAPGPT cheap (1.11.0): builders (dynamic Sonnet 5.5 medium, mechanical Haiku 5.5 xhigh, via the Agent tool) build from briefs that quote the criterion, the settled decisions and the proof; open choices return to the root, who runs every real run through the engine.",
       "rows": [
         {
           "role": "builder-dynamic",
@@ -84,7 +84,7 @@
         },
         {
           "role": "reviewer",
-          "model": "Opus 5.5",
+          "model": "Sonnet 5.5",
           "effort": "medium",
           "spawn": "Agent tool",
           "context": "fresh",
@@ -101,8 +101,8 @@
       ]
     },
     "exp": {
-      "root": "Opus 5.5 medium",
-      "turnLine": "CHEAPGPT cheap: builders build (dynamic gpt-6.1-terra medium, mechanical gpt-6-luna max, via codex exec) from handoffs that quote the criterion; the root decides, runs every real run through the engine and merges.",
+      "root": "Sonnet 5.5 medium",
+      "turnLine": "CHEAPGPT cheap (1.11.0): builders (dynamic gpt-6.1-terra medium, mechanical gpt-6-luna max, via codex exec) build from briefs that quote the criterion, the settled decisions and the proof; open choices return to the root, who runs every real run through the engine.",
       "rows": [
         {
           "role": "builder-dynamic",
@@ -130,7 +130,7 @@
         },
         {
           "role": "reviewer",
-          "model": "Opus 5.5",
+          "model": "Sonnet 5.5",
           "effort": "medium",
           "spawn": "Agent tool",
           "context": "fresh",

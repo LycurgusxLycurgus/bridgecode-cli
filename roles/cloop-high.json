@@ -3,14 +3,14 @@
   "profile": "high",
   "source": {
     "package": "cLoop",
-    "version": "1.2.4",
-    "commit": "106645b8e871d5f8e60c711e44e8b5a337302c39",
-    "file": "editions/<edition>/profiles/<profile>.md (ROLES AND INVOCATION)"
+    "version": "1.5.1",
+    "commit": "281aff2c3e3e8d51a9c2ee1f42452cd154efa763",
+    "file": "editions/<edition>/profiles/catalog.json (council, explorer, root)"
   },
   "editions": {
     "codex": {
       "root": "gpt-6.1-sol high",
-      "turnLine": "CLOOP high: the council (gpt-6.1-sol max + gpt-6-astra xhigh) drafts apart, judges apart and blind (any reproduced violation blocks) and breaks loops apart; explorers gpt-6.1-sol medium; the root merges by the merge card.",
+      "turnLine": "CLOOP high (1.5.1): the council (seat A gpt-6.1-sol max + seat B gpt-6-astra xhigh) plans and judges apart on identical packets; a disagreement stays UNVERIFIED until new evidence narrows it; explorers gpt-6.1-sol medium.",
       "rows": [
         {
           "role": "planner",
@@ -72,7 +72,7 @@
     },
     "claude": {
       "root": "Opus 5.5 high",
-      "turnLine": "CLOOP high: the council (Opus 5.5 xhigh + Fable 5.1 xhigh) drafts apart, judges apart and blind (any reproduced violation blocks) and breaks loops apart; explorers Opus 5.5 medium; the root merges by the merge card.",
+      "turnLine": "CLOOP high (1.5.1): the council (seat A Opus 5.5 xhigh + seat B Fable 5.1 xhigh) plans and judges apart on identical packets; a disagreement stays UNVERIFIED until new evidence narrows it; explorers Opus 5.5 medium.",
       "rows": [
         {
           "role": "planner",
@@ -134,7 +134,7 @@
     },
     "exp": {
       "root": "Opus 5.5 high",
-      "turnLine": "CLOOP high: the council (Opus 5.5 xhigh + gpt-6.1-sol max) drafts apart, judges apart and blind (any reproduced violation blocks) and breaks loops apart; explorers gpt-6.1-sol medium; the root merges by the merge card.",
+      "turnLine": "CLOOP high (1.5.1): the council (seat A Opus 5.5 xhigh + seat B gpt-6.1-sol max) plans and judges apart on identical packets; a disagreement stays UNVERIFIED until new evidence narrows it; explorers gpt-6.1-sol medium.",
       "rows": [
         {
           "role": "planner",

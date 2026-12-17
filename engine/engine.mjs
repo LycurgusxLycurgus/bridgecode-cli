@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Bridgecode engine 4.6.5: the fundamental flow and loop. Shots over the open criteria, goal runs by recorded run recipes,
+// Bridgecode engine 4.6.6: the fundamental flow and loop. Shots over the open criteria, goal runs by recorded run recipes,
 // cheap checks guarding them, laws alone locked; enforces what code can compute and witnesses runs, verdicts, identities and the user's words.
 // Judgment stays with the agents; the user's decisions stay with the user.
 // Vendored from cLoop 1.2.0 (github.com/Lycvrgvs/cLoop, cloop.mjs at 585f9c7afe66d53f37c92a221562021883ae1066)
@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-export const VERSION = '4.6.5';
+export const VERSION = '4.6.6';
 const NATIVE = { codex: 'spawn_agent', claude: 'Agent tool', exp: 'Agent tool' };
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const sha256 = (x) => crypto.createHash('sha256').update(x).digest('hex');
@@ -242,6 +242,7 @@ const ROLES_ALL = ['planner', 'reviewer', 'loop-breaker', 'explorer', 'builder-d
 const ROLE_CARD = { planner: 'planner', reviewer: 'judge', 'loop-breaker': 'breaker', explorer: 'explorer', 'builder-dynamic': 'dynamic', 'builder-mechanical': 'mechanical' };
 const METHOD_PATHS = ['.bridgecode/', '.codex/', '.claude/', 'bridgecode/', 'agentic/tasks/', 'temporary/', 'AGENTS.md', 'CLAUDE.md', 'README_HUMAN.txt'];
 const FLOW_VERSIONS = ['4.6.3-exp']; // task records this engine migrates
+const SAME_FORMAT = ['4.6.5']; // task records in this engine's format: migrate stamps the version and keeps the rest
 
 // ── Structured verdicts: the one shape a reviewer returns; the engine checks the shape, judges read the content ──
 export const VERDICT_SCHEMA = {
@@ -561,6 +562,13 @@ function main(argv) {
   const rubric = () => parseRubric(readText(path.join(ROOT, 'agentic', 'rubric.md')) || '');
   let CRIT = null; const required = () => (CRIT ??= rubric().crit);
   const critOf = (id) => required().find((c) => c.id === id);
+  const SPEC_ROLES = ['reviewer', 'planner', 'loop-breaker', 'explorer', 'builder-dynamic']; // the roles that judge or choose against the user's request; a mechanical brief states its exact result
+  const specSource = () => { // the user's contract, verbatim: ## Specification in the rubric, else a legacy agentic/spec.md (its headings one level down, as merge-spec writes them)
+    const r = rubric(); if (r.specification) return { from: 'agentic/rubric.md', text: r.specification };
+    const legacy = readText(path.join(ROOT, 'agentic', 'spec.md')), body = legacy && withoutTokenLine(legacy).replace(/\r\n/g, '\n').replace(/^## /gm, '### ').trim();
+    return body ? { from: 'agentic/spec.md (legacy)', text: body } : null;
+  };
+  const specPart = (role) => { const sp = SPEC_ROLES.includes(role) && specSource(); return sp ? ['', `## Specification (the user's original request, quoted verbatim from ${sp.from}: the source the criteria, their scope and their exclusions answer to)`, sp.text] : []; };
   const isLaw = (c) => !!c && c.tags.includes('law');
   const byLaw = (s, c) => isLaw(c) && !(s.byGoal || {})[c.id]; // a law is settled by its check, unless the root recorded it as shown by its goal run
   const checked = (s, c) => isLaw(c) && !!s.laws[c.id]; // settled by a law check the engine holds
@@ -788,10 +796,11 @@ function main(argv) {
   function gateNeeds(s) {
     const g = s.gate, out = []; if (!g) return ['no gate open'];
     const drift = gateDrift(s); if (drift) return [drift];
+    if (g.councilVoid) return [councilRecovery(s)];
     if (!g.e2e) out.push(s.recipes.E2E ? `the e2e goal run of the whole product on BEST: ${CMD} run --e2e, or ${CMD} gate waive-e2e "<why>"` : `the gate recipe: ${CMD} recipe E2E --cmd "<command>" --artifacts "<paths>" "<why>", then ${CMD} run --e2e; or ${CMD} gate waive-e2e "<why>"`);
     if (!g.laws && Object.values(s.laws).some((L) => L.lock)) out.push(`every locked law check run whole on BEST: ${CMD} run -- "<the cheap checks>" (at the gate no law is carried)`);
     if (!g.suite) out.push(s.runs.some((r) => r.kind === 'suite' && !r.rerun) ? `the suite green on BEST: only what failed or changed since its last green run (${CMD} run --kind suite --rerun "<what>" -- "<command>"), or whole (${CMD} run --kind suite -- "<command>")` : `the whole suite on BEST, once: ${CMD} run --kind suite -- "<command>"`);
-    const scope = reviewScope(s); if (scope.length) out.push(`${roleRows('reviewer').length === 2 ? 'two fresh council reviewers (call reviewer --key A and --key B, judge both)' : 'one fresh reviewer'} over the computed scope (${scope.join(', ')}): ${CMD} call reviewer, then ${CMD} judge --call <id>`);
+    const scope = reviewScope(s); if (scope.length) out.push(`${roleRows('reviewer').length === 2 ? (s.gate.disputed ? `the narrowed council review of ${s.gate.disputed.ids.join(', ')} (new evidence, then call reviewer --narrow "<the point and the evidence>" for both seats, judge both)` : 'two fresh council reviewers (call reviewer --key A and --key B, judge both)') : 'one fresh reviewer'} over the computed scope (${scope.join(', ')}): ${CMD} call reviewer, then ${CMD} judge --call <id>`);
     if (!g.consolidate) out.push(`the consolidation: ${CMD} gate consolidate "<what was subtracted, or nothing and why>"`);
     if (!g.condense) out.push(`condensation: ${CMD} gate condense "<vetoes, backlog and memory written>"`);
     const o = openIds(s); if (o.length) out.push('criteria open again: ' + o.join(', ') + ` (${CMD} advance LOOP)`);
@@ -814,6 +823,10 @@ function main(argv) {
     return `\n\nCo-Authored-By: ${model}`;
   }
   function roleRows(role, d = rolesData()) { const r = d.roles[role]; return r && r.length ? r : [{ model: 'root', effort: 'root', spawn: NATIVE[d.edition] || 'Agent tool', context: 'fresh', claim: 'core default', source: 'core' }]; }
+  function packetDigest(s, id) { return sha256((readText(path.join(files(s.slug).tmp, 'runs', id, 'packet.md')) || '').split(id).join('<call>')); } // a seat's packet, its own call id aside
+  function packetCtx(s, id) { if (s.calls[id]?.ctx) return s.calls[id].ctx; const t = readText(path.join(files(s.slug).tmp, 'runs', id, 'packet.md')) || '', i = t.indexOf('\n## Assignment\n'); return sha256((i < 0 ? t : t.slice(0, i + 15)).split(id).join('<call>')); } // the engine-authored part of a packet (the root's assignment aside), recorded at the call
+  const councilRecovery = (s) => `the council's two packets were built on different evidence (${s.gate.councilVoid}), and a judged seat stays judged, so no retry can make them match. ${CMD} advance LOOP --why "<what changed between the seats>", then ${CMD} advance GATE again when LOOP's needs allow, for a fresh council pair on one packet`;
+  function voidCouncil(s, why) { s.gate.councilVoid = why; s.gate.failed ??= 'council packets differ: ' + why; save(s, { ev: 'council-void', why }); die(councilRecovery(s)); }
   function roleRow(s, role) { const rows = roleRows(role); return rows[Object.values(s.calls).filter((c) => c.role === role).length % rows.length]; } // several rows of a role take the calls in turn
   const normModel = (m) => (m || '').toLowerCase().replace(/^claude-/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   function findFiles(dir, test, depth = 4, out = []) { if (depth < 0 || !fs.existsSync(dir)) return out; for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) findFiles(p, test, depth - 1, out); else if (test(e.name, p)) out.push(p); } return out; }
@@ -880,7 +893,7 @@ function main(argv) {
       try { process.stdout.write(mergeSpecification(rubricText, legacy)); }
       catch (error) { die(error.message); }
     },
-    help() { console.log(`Bridgecode engine ${VERSION}. Commands: merge-spec (print combined rubric for review) · init <KNOWN_SOLUTION|UNKNOWN_SOLUTION> <slug> "<reason>" · migrate · status [--line] · stepback [--file f] · block "<text>" · solution KNOWN_SOLUTION|UNKNOWN_SOLUTION · draft "<reason>" [--reopen <IDs>] · recipe <G<n>|E2E> --cmd "<command>" [--cwd <dir>] [--artifacts "<paths>"] [--files <globs>] [--assert <IDs>] [--field "<ID>=<named field>"]… [--read "<command that reads the produced artifacts>" --read-files <globs>] "<why>" · law <ID|RT<n>> --check "<command>" --files <f,…> [--covers <globs>] · law <ID> --by-goal "<why its goal run settles it>" · baseline <ID> [--mutant "<what was broken>" --mutant-files <f,…> | --without <the fix's files: as at BEST, new ones absent, restored after>] · amend <ID> [--files <f,…>] "<reason>" · advance <STATE> [--why "<…>"] · shot · shot --reaim "<why the open criteria changed>" · run [--cwd <dir>] -- "<cheap checks; {changed} = product files changed since BEST>" · run --goal [<G,…>] · run --goal <G,…> --override "<why the change cannot affect them>" · run --kind suite [--rerun "<what>"] -- "<command>" · run --e2e · judge <ID> MET|NOT_MET "<evidence>" · ratchet [--partial] · revert "<why>" [--close] · kit <tool> "<reason>" · kit done <n> "<result>" · call <role> [--ids <IDs>] [--worktree] [--key k] · check --call <id> · judge --call <id> · gate waive-e2e|consolidate|condense "<…>" · question [--kind accept|stop|replan|other] "<text>" · answer --q <n> yes|no|yes-but|no-but --quote "<the user's words>" · report · recall <regex> · note|backlog|veto "<…>" · resolve <n> "<…>" · metrics · debug on|off|report · debug record --symptom … --reproduce … --cause … --where work|method|checks|surroundings|other --scope universal|local --fixed yes|no --test yes|no · card <name> · flow · fact "<the fact>" --why "<where it recurred>" · recover · turn (hook). A semi-open refusal names --override "<why>": it is recorded, counted in report and read by the gate's reviewer.`); },
+    help() { console.log(`Bridgecode engine ${VERSION}. Commands: merge-spec (print combined rubric for review) · init <KNOWN_SOLUTION|UNKNOWN_SOLUTION> <slug> "<reason>" · migrate · status [--line] · stepback [--file f] · block "<text>" · solution KNOWN_SOLUTION|UNKNOWN_SOLUTION · draft "<reason>" [--reopen <IDs>] · recipe <G<n>|E2E> --cmd "<command>" [--cwd <dir>] [--artifacts "<paths>"] [--files <globs>] [--assert <IDs>] [--field "<ID>=<named field>"]… [--read "<command that reads the produced artifacts>" --read-files <globs>] "<why>" · law <ID|RT<n>> --check "<command>" --files <f,…> [--covers <globs>] · law <ID> --by-goal "<why its goal run settles it>" · baseline <ID> [--mutant "<what was broken>" --mutant-files <f,…> | --without <the fix's files: as at BEST, new ones absent, restored after>] · amend <ID> [--files <f,…>] "<reason>" · advance <STATE> [--why "<…>"] · shot · shot --reaim "<why the open criteria changed>" · run [--cwd <dir>] -- "<cheap checks; {changed} = product files changed since BEST>" · run --goal [<G,…>] · run --goal <G,…> --override "<why the change cannot affect them>" · run --kind suite [--rerun "<what>"] -- "<command>" · run --e2e · judge <ID> MET|NOT_MET "<evidence>" · ratchet [--partial] · revert "<why>" [--close] · kit <tool> "<reason>" · kit done <n> "<result>" · call <role> [--ids <IDs>] [--worktree] [--key k] [--narrow "<the contested point and the new evidence>"] · check --call <id> · judge --call <id> · gate waive-e2e|consolidate|condense "<…>" · question [--kind accept|stop|replan|other] "<text>" · answer --q <n> yes|no|yes-but|no-but --quote "<the user's words>" · report · recall <regex> · note|backlog|veto "<…>" · resolve <n> "<…>" · metrics · debug on|off|report · debug record --symptom … --reproduce … --cause … --where work|method|checks|surroundings|other --scope universal|local --fixed yes|no --test yes|no · card <name> · flow · fact "<the fact>" --why "<where it recurred>" · recover · turn (hook). A semi-open refusal names --override "<why>": it is recorded, counted in report and read by the gate's reviewer.`); },
     flow() { console.log(card('flow')); },
     card() { let t = card(a[0] || 'stepback'); if (activeSlug()) t = t.replace(TEMPLATE.split('\n')[0], header(load())); console.log(t); },
     init() {
@@ -898,8 +911,12 @@ function main(argv) {
     migrate() { // a 4.6.3-exp record continues: BEST, the criteria established, questions, backlog, vetoes, notes, open proposals
       const slug = opt('--task') || (branch().startsWith('bc/') ? branch().slice(3) : null); if (!slug || !fs.existsSync(files(slug).state)) die('migrate --task <slug>');
       LIVE = slug; lockState(files(slug).state);
-      const o = JSON.parse(fs.readFileSync(files(slug).state, 'utf8')); if (o.version === VERSION) die('already ' + VERSION); if (!FLOW_VERSIONS.includes(o.version)) die(`this engine migrates ${FLOW_VERSIONS.join(', ')} records; ${slug} is ${o.version}`);
+      const o = JSON.parse(fs.readFileSync(files(slug).state, 'utf8')); if (o.version === VERSION) die('already ' + VERSION); if (![...FLOW_VERSIONS, ...SAME_FORMAT].includes(o.version)) die(`this engine migrates ${[...FLOW_VERSIONS, ...SAME_FORMAT].join(', ')} records; ${slug} is ${o.version}`);
       fs.copyFileSync(files(slug).state, path.join(files(slug).dir, `state-${o.version}.json`));
+      if (SAME_FORMAT.includes(o.version)) { // the same record format: everything continues as it was, under this engine's version
+        LOADED = fs.readFileSync(files(slug).state, 'utf8'); const s = { ...o, version: VERSION, migratedFrom: o.version, migratedT: now() };
+        save(s, { ev: 'migrate', from: o.version, best: s.best, est: (s.est || []).length }); return console.log(`migrated ${slug} from ${o.version}: the record continues unchanged in ${s.state}, BEST ${(s.best || '').slice(0, 7)}, ${counts(s)}; the old record is kept as state-${o.version}.json. Next: ${nextAction(s)}`);
+      }
       const kindOf = (t) => (/accept/i.test(t) ? 'accept' : /stop/i.test(t) ? 'stop' : 'other');
       const s = { version: VERSION, slug, reason: o.reason, solution: o.known ? 'KNOWN_SOLUTION' : 'UNKNOWN_SOLUTION', state: ['DONE', 'STOPPED', 'ACCEPT', 'DEFINE', 'REDEFINE'].includes(o.state) ? o.state : 'LOOP', base: o.base, best: o.best || head(), ...fresh(), est: [...(o.est || [])], questions: (o.questions || []).map((q) => ({ n: q.n, kind: kindOf(q.text), text: q.text, t: q.t, answer: q.answer === 'revised' ? 'yes-but' : q.answer, quote: q.quote || null })), notes: [...(o.notes || [])], backlog: [...(o.backlog || [])], vetoes: [...(o.vetoes || [])], proposals: (o.proposals || []).filter((p) => !p.resolved), needStep: `migrated from ${o.version}`, t: o.t || now(), migratedFrom: o.version, migratedT: now() };
       LIVE = slug; save(s, { ev: 'migrate', from: o.version, best: s.best, est: s.est.length }); console.log(`migrated ${slug} from ${o.version}: ${s.state}, BEST ${s.best.slice(0, 7)}, ${counts(s)}; the old record is kept as state-${o.version}.json. Record a run recipe per goal with open criteria (${CMD} recipe). Next: ${nextAction(s)}`);
@@ -1025,6 +1042,7 @@ function main(argv) {
       if (!STATES.includes(to)) die(`advance <${STATES.join('|')}>`);
       const refuse = (m) => die(`${s.state} → ${to}: ${m}`);
       const answered = (kind, since = '') => s.questions.filter((x) => x.kind === kind && x.t > since).pop();
+      const pp = s.planPair; if (pp?.state === s.state && !['STOPPED', 'REDEFINE'].includes(to)) { const miss = ['A', 'B'].filter((k) => !s.calls[pp[k]]?.attempts?.length); if (miss.length) refuse(`planner seat ${miss.join(' and ')} has not returned: call and check both seats, read both plans and decide, before leaving ${s.state}`); }
       if (to === 'REDEFINE') { if (!why) refuse('--why "<what needs a re-plan>"'); }
       else if (to === 'STOPPED') { const q = answered('stop'); if (!q || q.answer !== 'yes') refuse(`the user's yes to stopping: ${CMD} question --kind stop "<stop the task?>"`); }
       else if (['DEFINE', 'LOOP', 'GATE', 'REDEFINE'].includes(s.state) && s.needStep === `${s.state} opens`) needPrevent(s, 'advance');
@@ -1175,6 +1193,8 @@ function main(argv) {
       const c = critOf(id); if (!c || !['MET', 'NOT_MET'].includes(v) || !evidence) die('judge <ID> MET|NOT_MET "<the named field read, what it shows, and the counterfeit it excludes>"');
       const r = s.recipes[c.goal];
       if (checked(s, c)) die(`${id} is settled by its law check, not by judgment`);
+      const waiting = Object.entries(s.calls).filter(([, x]) => x.kit && x.ids.includes(id) && !x.replacedBy && !x.abandoned && !x.attempts?.length).map(([k, x]) => `${k} (kit call ${x.kit})`);
+      if (waiting.length) die(`${id} awaits reviewer call ${waiting.join(', ')}, which has no checked reply: no verdict may rest on it. ${CMD} check --call <id> once its reply is saved; or retry with ${CMD} call reviewer, or ${CMD} kit abandon <n> "<what happened>", then judge from the goal run alone`);
       if (!r || !r.fields[id]) die(r && r.assert.includes(id) ? `${id} is settled by its recipe's assertion, not by judgment` : `${id} has no named field in ${c.goal}'s recipe: ${CMD} recipe ${c.goal} … --field "${id}=<the named field>" "<why>"${isLaw(c) ? ` (a law shown by its goal run instead of a check: ${CMD} law ${id} --by-goal "<why>")` : ''}`);
       const run = goalRun(s, c.goal); if (!run) die(`judge from a goal run valid for ${c.goal}'s current files: ${CMD} run --goal ${c.goal}`);
       s.shot.verdicts[id] = { v, evidence, run: run.log, t: now() }; save(s, { ev: 'judge', id, v, evidence, run: run.log }); console.log(`${id} ${v} recorded from ${run.log}. Next: ${nextAction(s)}`);
@@ -1225,20 +1245,31 @@ function main(argv) {
     },
     kit() {
       const s = load();
-      if (a[0] === 'done') { const n = +a[1], k = s.kit[n - 1], res = a.slice(2).join(' ').trim(); if (!k || !res) die('kit done <n> "<result>"'); k.done = { t: now(), result: res }; s.kitHandled.push(...k.signals); for (const id of Object.keys(s.failCount)) if (k.signals.some((x) => x.startsWith('fail:' + id + '@'))) s.failCount[id] = 0; if (k.signals.some((x) => x.startsWith('nonew'))) s.noNew = 0; if (k.signals.some((x) => x.startsWith('regression'))) s.regressions = 0; for (const g of Object.keys(s.recipeChanges)) if (k.signals.some((x) => x.startsWith('recipe:' + g + '@'))) s.recipeChanges[g] = 0; save(s, { ev: 'kit-done', n, result: res }); return console.log(`kit call ${n} closed`); }
+      if (a[0] === 'abandon') { const n = +a[1], k = s.kit[n - 1], why = a.slice(2).join(' ').trim(); if (!k || !why) die('kit abandon <n> "<what happened>"'); if (k.done) die(`kit call ${n} is already closed`);
+        const open = Object.entries(s.calls).filter(([, c]) => c.kit === n && !c.replacedBy && !c.attempts?.length).map(([id, c]) => (c.abandoned = now(), id));
+        k.done = { t: now(), abandoned: why }; save(s, { ev: 'kit-abandon', n, why, calls: open }); return console.log(`kit call ${n} abandoned${open.length ? `; call ${open.join(', ')} counts for nothing` : ''}; it settles nothing and its signals stay open. Routine independent review is the gate's.`); }
+      if (a[0] === 'done') { const n = +a[1], k = s.kit[n - 1], res = a.slice(2).join(' ').trim(); if (!k || !res) die('kit done <n> "<result>"'); if (k.done) die(`kit call ${n} is already closed`);
+        if (k.tool === 'reviewer') { // every reviewer launched for this kit call is its own call, with its own checked reply
+          const mine = Object.entries(s.calls).filter(([, c]) => c.kit === n && !c.replacedBy && !c.abandoned), recover = `retry with ${CMD} call reviewer --ids <IDs> (it replaces the call), or close it honestly with ${CMD} kit abandon ${n} "<what happened>"`;
+          if (!mine.length) die(`kit call ${n} (reviewer) has no reviewer call: ${CMD} call reviewer --ids <IDs>, launch one reviewer per call, ${CMD} check --call <id>, then kit done; or ${CMD} kit abandon ${n} "<why>"`);
+          const miss = mine.filter(([, c]) => { const f = c.attempts?.at(-1)?.file, t = f && readText(path.resolve(ROOT, f)); return !t || parseVerdicts(t, c.ids, null).incomplete.length; }).map(([id]) => id);
+          if (miss.length) die(`kit call ${n} (reviewer): call ${miss.join(', ')} has no checked reply meeting the contract, so nothing it would say is evidence. Each launched reviewer is its own call, with its reply saved as its own out.md and checked (${CMD} check --call <id>). A reply that never came: ${recover}`); }
+        k.done = { t: now(), result: res }; s.kitHandled.push(...k.signals); for (const id of Object.keys(s.failCount)) if (k.signals.some((x) => x.startsWith('fail:' + id + '@'))) s.failCount[id] = 0; if (k.signals.some((x) => x.startsWith('nonew'))) s.noNew = 0; if (k.signals.some((x) => x.startsWith('regression'))) s.regressions = 0; for (const g of Object.keys(s.recipeChanges)) if (k.signals.some((x) => x.startsWith('recipe:' + g + '@'))) s.recipeChanges[g] = 0; save(s, { ev: 'kit-done', n, result: res }); return console.log(`kit call ${n} closed`); }
       const tool = a.shift(), why = text('the reason (the signal, or why the root calls it early)'); if (!KIT.includes(tool)) die('kit <' + KIT.join('|') + '> "<reason>"');
       const sig = signals(s).filter((x) => x.tool === tool).map((x) => x.key + (x.force ? '@f' : '@p'));
       s.kit.push({ n: s.kit.length + 1, tool, why, t: now(), signals: sig, done: null }); save(s, { ev: 'kit', tool, why, signals: sig });
-      const est = s.est.length, calls = s.kit.length; console.log(`kit call ${calls} (${tool}) recorded; kit calls so far ${calls} against ${est} criteria established. Close it with ${CMD} kit done ${calls} "<result>".${tool === 'breakers' ? ` Loop-breakers: ${CMD} call loop-breaker --ids <the stuck criteria> (--worktree only when several run in parallel).` : tool === 'reviewer' ? ` ${CMD} call reviewer --ids <IDs>.` : tool === 'debug' ? ` The debug sub-loop: ${CMD} card loop; record it with ${CMD} debug record.` : ''}`);
+      const est = s.est.length, calls = s.kit.length; console.log(`kit call ${calls} (${tool}) recorded; kit calls so far ${calls} against ${est} criteria established. Close it with ${CMD} kit done ${calls} "<result>".${tool === 'breakers' ? ` Loop-breakers: ${CMD} call loop-breaker --ids <the stuck criteria> (--worktree only when several run in parallel).` : tool === 'reviewer' ? ` ${CMD} call reviewer --ids <IDs>: one call per reviewer launched, each reply checked before kit done. Routine independent review, a council the user asked for included, is the gate's, once: an early reviewer is for a judgment-only criterion the goal runs cannot settle.` : tool === 'debug' ? ` The debug sub-loop: ${CMD} card loop; record it with ${CMD} debug record.` : ''}`);
     },
     call() {
-      const s = load(), role = a.shift(), wt = flag('--worktree'), key = opt('--key'); let ids = list(opt('--ids'));
-      if (!ROLES_ALL.includes(role)) die('call <' + ROLES_ALL.join('|') + '> [--ids <IDs>] [--worktree] [--key k]');
+      const s = load(), role = a.shift(), wt = flag('--worktree'), narrow = opt('--narrow'); let key = opt('--key'), ids = list(opt('--ids'));
+      if (!ROLES_ALL.includes(role)) die('call <' + ROLES_ALL.join('|') + '> [--ids <IDs>] [--worktree] [--key k] [--narrow "<the contested point and the new evidence>"]');
+      if (role.startsWith('builder-') && s.state !== 'LOOP') die(`builders work in LOOP, on a settled rubric (now ${s.state}): ${s.state === 'GATE' ? `${CMD} advance LOOP --why "<the repair>"` : `${CMD} advance LOOP`} first`);
       if (role === 'reviewer' && s.state === 'GATE') { const scope = reviewScope(s), miss = scope.filter((id) => !ids.includes(id)); if (!ids.length) ids = scope; else if (miss.length) die(`the gate's reviewer covers the computed scope; missing: ${miss.join(', ')}`); }
       if (!ids.length) ids = s.shot ? s.shot.ids : openIds(s); if (!ids.length) die('--ids <IDs>');
       const council = role === 'reviewer' && s.state === 'GATE' && roleRows(role).length === 2;
       let seat;
       if (council) {
+        if (s.gate.councilVoid) die(councilRecovery(s));
         const scope = reviewScope(s);
         if (!scope.length || ids.length !== scope.length) die('Use the exact outstanding council review scope');
         ids = scope;
@@ -1246,37 +1277,70 @@ function main(argv) {
         seat = Object.keys(pair).find(k => key && s.calls[pair[k]].key === key) ||
           (!pair.A ? 'A' : !pair.B ? 'B' : null);
         if (!seat || s.calls[pair[seat]]?.judged) die('Both council seats must be judged once. Retry an unfinished seat with its original --key.');
+        const d = s.gate.disputed;
+        if (d && !pair.A && !pair.B) { // the seats disagreed: a new pair answers the narrowed question on new evidence
+          if (!s.runs.some((r) => r.t > d.t)) die(`the council disagreed on ${d.ids.join(', ')}: gather new evidence on that point first (${CMD} run …), then call both seats with --narrow "<the contested point and the new evidence>"`);
+          if (!narrow?.trim()) die(`the council disagreed on ${d.ids.join(', ')}: call both seats with --narrow "<the contested point and the new evidence>"`);
+          s.gate.narrow = narrow.trim();
+        } else if (narrow?.trim() && narrow.trim() !== s.gate.narrow) die('both seats answer the same narrowed question: give the first seat\'s --narrow, or omit it');
+      }
+      const planSeats = role === 'planner' && roleRows(role).length === 2 && !council;
+      if (planSeats) { // two planner seats plan apart on the identical packet; the root reads both and decides
+        const done = (k) => s.calls[k]?.attempts?.length;
+        if (!s.planPair || s.planPair.state !== s.state || (done(s.planPair.A) && done(s.planPair.B))) s.planPair = { state: s.state, t: now() };
+        const pp = s.planPair;
+        seat = ['A', 'B'].find((k) => pp[k] && key && s.calls[pp[k]].key === key) || (!pp.A ? 'A' : !pp.B ? 'B' : null);
+        if (!seat) die('Both planner seats are open: retry an unfinished seat with its original --key');
+        if (done(pp[seat])) die(`planner seat ${seat} has returned: call the other seat`);
       }
       const id = crypto.randomBytes(4).toString('hex'), dir = path.join(files(s.slug).tmp, 'runs', id); fs.mkdirSync(dir, { recursive: true });
-      if (role === 'reviewer') for (const [old, c] of Object.entries(s.calls || {})) if (c.role === 'reviewer' && (!council || c.seat === seat) && !c.judged && !c.replacedBy && c.ids.some((x) => ids.includes(x))) { c.replacedBy = id; console.log(`[bridgecode] call ${old} is replaced by ${id} (same criteria; it is no longer open)`); }
       let worktree = null;
       if (wt) { worktree = path.join(files(s.slug).tmp, 'wt', id); const r = git(['worktree', 'add', '-q', '-b', `bc/${s.slug}-${id}`, worktree, s.best]); if (r.code) die((r.out + r.err).trim()); }
-      const row = council ? roleRows(role)[seat === 'A' ? 0 : 1] : roleRow(s, role), crit = required().filter((c) => ids.includes(c.id)), goals = [...new Set(crit.map((c) => c.goal))];
-      const parts = [card(ROLE_CARD[role]), '', shellHint(), '', '## Criteria in scope (quoted)', ...crit.map((c) => c.raw)];
+      let row = seat ? roleRows(role)[seat === 'A' ? 0 : 1] : roleRow(s, role); const crit = required().filter((c) => ids.includes(c.id)), goals = [...new Set(crit.map((c) => c.goal))];
+      const parts = [card(ROLE_CARD[role]), '', shellHint(), ...specPart(role), '', '## Criteria in scope (quoted)', ...crit.map((c) => c.raw)];
       if (role === 'reviewer' && s.state === 'GATE') {
         if (s.unchangedFields?.length) parts.push('', unchangedNote(s));
         parts.push(...repeatedCommands(s));
+        if (council && s.gate.narrow) parts.push('', `## The contested point (the seats disagreed on ${s.gate.disputed.ids.join(', ')}; answer this narrowed question on the new evidence, and add no obligation the criteria do not hold)`, s.gate.narrow);
       }
       const fx = facts(); if (fx.length) parts.push('', '## Project facts (environment, platform, provider: learned from recurring failures; work with them)', ...fx);
       const recipes = goals.filter((g) => s.recipes[g]).map((g) => recipeLine(g, s.recipes[g])); if (recipes.length) parts.push('', '## Run recipes (recorded at DEFINE: run them as written, never rebuilt from memory)', ...recipes);
       if (role === 'reviewer') { const runs = [...goals, 'E2E'].map((g) => lastRun(s, (r) => (g === 'E2E' ? r.kind === 'e2e' : r.kind === 'goal' && r.goal === g))).filter(Boolean); if (runs.length) parts.push('', '## The real runs to read (their evidence, never test results alone)', ...runs.map((r) => `- ${r.goal || 'E2E'}: exit ${r.exit} at ${r.head.slice(0, 7)} · output ${r.log}${r.artifacts ? ' · artifacts: ' + r.artifacts : ''}`)); }
-      parts.push('', role === 'reviewer' ? '## Your reply: two parts, in this order\n1. The step back, at the start, as an analysis of what you judge, in the template below; its Next is the probes you run.\n2. The verdict JSON, at the end, in the shape the reply contract shows.\n\n## Part 1: the step back' : '## The step back (write it in full at the start of your reply, as an analysis of the problem, before you act; its Next is your one-block)', STEP_FORMAT, '```', TEMPLATE, '```', PRACTICES);
+      parts.push('', role === 'reviewer' ? '## Your reply: two parts, in this order\n1. The step back, at the start, as an analysis of what you judge, in the template below; its Next is the probes you run.\n2. The verdict JSON, at the end, in the shape the reply contract shows.\n\n## Part 1: the step back' : '## The step back (your analysis of the problem before you act, written in full at the start of your final reply: only the final reply is saved, so a step back left in an earlier message is lost; its Next is your one-block)', STEP_FORMAT, '```', TEMPLATE, '```', PRACTICES);
       const cc = coreCards(); if (cc) parts.push('', '## CORE CARDS (the principles every judgment in your step back applies; quoted from the policy)', cc);
       if (role === 'reviewer' && (s.overrides || []).length) parts.push('', '## Overrides the root recorded (a semi-open rule set aside; read each against its reason, and report one that hides a defect as NOT_MET with its case)', ...s.overrides.map((o) => `- ${o.t} · ${o.cmd} · refused: ${o.refusal} · reason: ${o.reason}`));
       const decided = (s.proposals || []).filter((p) => p.resolved); if (role === 'reviewer' && decided.length) parts.push('', '## Rubric proposals already decided (raise one again only with new evidence)', ...decided.map((p) => `- ${p.text.slice(0, 200)} → ${p.resolved.slice(0, 160)}`));
       if (role === 'reviewer') parts.push('', '## Part 2: the verdict JSON (the reply contract)', verdictContract(ids));
       parts.push('', `## Where`, worktree ? `Your worktree: ${worktree} (branch bc/${s.slug}-${id}, from BEST ${s.best.slice(0, 7)}).` : `The repository root ${ROOT} at BEST ${s.best.slice(0, 7)}. ${role === 'reviewer' || role === 'planner' ? 'Read-only: change no tracked file.' : 'Work in place; the root ratchets.'}`, '', '## Assignment');
+      const ctx = sha256((parts.join('\n') + '\n').split(id).join('<call>')), status = role === 'reviewer' || role === 'planner' ? sha256(productChanged().join('\n') + treeDigest()) : null; let note = '';
+      if (planSeats) { const other = seat === 'A' ? 'B' : 'A', prev = s.planPair[other];
+        if (prev && packetCtx(s, prev) !== ctx) { // the engine's part of the packet moved (facts, criteria, recipes, BEST): the earlier pair can never match; it stops counting, its replies stay on record
+          s.planPair = { state: s.state, t: now(), restarted: prev }; seat = 'A'; key = null; row = roleRows(role)[0];
+          note = `\n[bridgecode] the engine's packet context changed since seat ${other}'s call ${prev} (project facts, criteria, recipes or BEST): that pair no longer counts, and its replies stay in temporary/${s.slug}/runs/. This call is a fresh seat A: append the assignment, then call planner again for seat B with the same assignment.`; } }
+      if (council) { const other = seat === 'A' ? 'B' : 'A', prev = s.gate.pair[other], pc = prev && s.calls[prev];
+        if (pc && (packetCtx(s, prev) !== ctx || pc.status !== status)) {
+          if (pc.judged) { fs.rmSync(dir, { recursive: true, force: true }); if (worktree) { git(['worktree', 'remove', '--force', worktree]); git(['branch', '-D', `bc/${s.slug}-${id}`]); } voidCouncil(s, `seat ${other}'s judged call ${prev} read other evidence than seat ${seat} would now`); }
+          note = `\n[bridgecode] seat ${other}'s call ${prev} was built on other evidence: call seat ${other} again with --key ${pc.key} before judging either, so both packets match`; } }
+      const kitN = role === 'reviewer' && s.state !== 'GATE' ? [...s.kit].reverse().find((k) => k.tool === 'reviewer' && !k.done)?.n : undefined; // an early reviewer answers its open kit call
+      if (role === 'reviewer') for (const [old, c] of Object.entries(s.calls || {})) if (c.role === 'reviewer' && (council ? c.seat === seat : s.state === 'GATE' || (c.key || null) === (key || null)) && !c.judged && !c.abandoned && !c.replacedBy && c.ids.some((x) => ids.includes(x))) { c.replacedBy = id; console.log(`[bridgecode] call ${old} is replaced by ${id} (same criteria; it is no longer open)`); }
       fs.writeFileSync(path.join(dir, 'packet.md'), parts.join('\n') + '\n');
       if (council) s.gate.pair[seat] = id;
-      s.calls[id] = { role, ids, key: council ? key || seat : key, seat, t: now(), worktree, best: s.best, fps: Object.fromEntries(crit.map((c) => [c.id, checked(s, c) ? 'law' : goalFp(s, c.goal)])), status: role === 'reviewer' || role === 'planner' ? sha256(productChanged().join('\n') + treeDigest()) : null, head: head(), hashes: role === 'reviewer' || role === 'planner' ? Object.fromEntries(productChanged().map((f) => [f, hashFile(f)])) : null, requested: row };
+      if (planSeats) s.planPair[seat] = id;
+      s.calls[id] = { role, ids, key: seat ? key || seat : key, seat, t: now(), worktree, best: s.best, fps: Object.fromEntries(crit.map((c) => [c.id, checked(s, c) ? 'law' : goalFp(s, c.goal)])), status, ctx, head: head(), hashes: role === 'reviewer' || role === 'planner' ? Object.fromEntries(productChanged().map((f) => [f, hashFile(f)])) : null, requested: row, ...(kitN ? { kit: kitN } : {}) };
       save(s, { ev: 'call', id, role, ids, worktree: !!worktree });
-      const spawn = /codex/i.test(row.spawn || '') ? `cd ${worktree || ROOT} && codex exec -m ${row.model} -c model_reasoning_effort=${row.effort} -s ${role === 'reviewer' || role === 'planner' ? 'read-only' : 'workspace-write'} --json -o "${path.join(dir, 'out.md')}" "Read ${path.join(dir, 'packet.md')} and follow it." < /dev/null > "${path.join(dir, 'events.jsonl')}"` : `Agent tool: model ${row.model}, effort ${row.effort}, prompt "Read ${path.join(dir, 'packet.md')} and follow it."; save its final reply verbatim as ${path.join(dir, 'out.md')}`;
+      const spawn = /codex/i.test(row.spawn || '') ? `cd ${worktree || ROOT} && codex exec -m ${row.model} -c model_reasoning_effort=${row.effort} -s ${role === 'reviewer' || role === 'planner' ? 'read-only' : 'workspace-write'} --json -o "${path.join(dir, 'out.md')}" "Read ${path.join(dir, 'packet.md')} and follow it." < /dev/null > "${path.join(dir, 'events.jsonl')}"` : /spawn_agent/.test(row.spawn || '') ? `spawn_agent: model ${row.model}, reasoning_effort ${row.effort}, fork_turns "none", message "Read ${path.join(dir, 'packet.md')} and follow it."; save its final reply verbatim as ${path.join(dir, 'out.md')}` : `Agent tool: model ${row.model}, effort ${row.effort}, prompt "Read ${path.join(dir, 'packet.md')} and follow it."; save its final reply verbatim as ${path.join(dir, 'out.md')}`;
       const resume = /codex/i.test(row.spawn || '') ? `\nresume (to answer its question; codex keeps neither model nor sandbox unless given again): cd ${worktree || ROOT} && codex exec resume <thread_id from events.jsonl> -m ${row.model} -c model_reasoning_effort=${row.effort} -c sandbox_mode="${role === 'reviewer' || role === 'planner' ? 'read-only' : 'workspace-write'}" --json -o "${path.join(dir, 'out.md')}" - < <your message file> >> "${path.join(dir, 'events.jsonl')}"` : '';
-      console.log(`call ${id} (${role}) at ${s.best.slice(0, 7)} over ${ids.join(', ')}\npacket: ${path.join(dir, 'packet.md')} (append the assignment)\nspawn: ${spawn}${resume}`);
+      console.log(`call ${id} (${role}${seat ? ', seat ' + seat : ''}) at ${s.best.slice(0, 7)} over ${ids.join(', ')}\npacket: ${path.join(dir, 'packet.md')} (append the assignment)\nspawn: ${spawn}${resume}${note}${kitN ? `\nOne agent for this call (kit call ${kitN}); another reviewer is its own call, with --key so it does not replace this one.` : ''}`);
     },
     check() {
       const s = load(), id = opt('--call'), c = s.calls[id]; if (!c) die('check --call <id>');
       const out = readText(path.join(files(s.slug).tmp, 'runs', id, 'out.md')); if (!out) die(`no reply saved at temporary/${s.slug}/runs/${id}/out.md`);
+      const pp = c.role === 'planner' && c.seat && s.planPair?.[c.seat] === id ? s.planPair : null, other = pp && pp[c.seat === 'A' ? 'B' : 'A'], peer = other && s.calls[other];
+      if (peer?.attempts?.length && packetDigest(s, other) !== packetDigest(s, id)) {
+        if (packetCtx(s, other) !== packetCtx(s, id)) { s.planPair = { state: s.state, t: now(), restarted: id }; save(s, { ev: 'planner-restart', calls: [other, id] }); die(`the engine's packet context differs between planner calls ${other} and ${id} (it changed between them): this pair no longer counts, and both replies stay in temporary/${s.slug}/runs/. ${CMD} call planner for a fresh seat A, then again for seat B with the same assignment`); }
+        die(`the planner seats' packets differ in the root's assignment only: both seats get the identical packet and assignment. ${CMD} call planner --key ${c.key} again with seat ${peer.seat}'s assignment, then check that call`);
+      }
+      const stale = c.role === 'planner' && c.seat && !pp;
       const sb = stepbackProblems(out); c.stepback = sb.length ? sb : 'ok';
       const digest = sha256(out);
       const attempts = c.attempts ??= [];
@@ -1288,6 +1352,8 @@ function main(argv) {
       }
       save(s, { ev: 'call-check', id, stepback: c.stepback, digest, file: attempts.at(-1).file });
       if (sb.length) console.log(`REPLY ${id} LACKS THE FULL STEP BACK: ${sb.join('; ')} (the packet asks for it: call again once with the assigned model)`);
+      if (stale) console.log(`call ${id} is no longer a seat of the open planner pair (a retry or a context restart replaced it): its reply is kept and counts for nothing`);
+      if (pp) console.log(peer?.attempts?.length ? `both planner seats have returned: read both plans in full, then decide each difference by its evidence and write the decision with its basis` : `planner seat ${c.seat} returned: the other seat plans apart; read neither plan into the other`);
       if (c.role !== 'reviewer') return console.log(`reply ${id} saved (${c.role})${sb.length ? '' : ', step back present'}`);
       const p = parseVerdicts(out, c.ids, null), warn = citesMissing(out, c.worktree);
       console.log(p.incomplete.length ? `REPLY ${id} FAILS THE CONTRACT\n- ${p.incomplete.join('\n- ')}` : `REPLY ${id} OK: ${Object.keys(p.v).length} verdict(s), ${p.rubricLines.length} rubric line(s)`);
@@ -1368,6 +1434,7 @@ function main(argv) {
   };
   function judgeCall() { // a reviewer's reply: the shape checked, the identity checked, the verdicts recorded
     const s = load(), id = opt('--call'), c = s.calls[id]; if (!c || c.role !== 'reviewer') die('judge --call <reviewer call id>');
+    if (c.abandoned) die(`${id} was abandoned with its kit call: it counts for nothing; call reviewer again for a fresh reading`);
     const out = readText(path.join(files(s.slug).tmp, 'runs', id, 'out.md')) || '', p = parseVerdicts(out, c.ids, null);
     const sb = stepbackProblems(out), absent = sb.length && /is absent/.test(sb[0]); if (p.incomplete.length || absent) die('the reply fails the contract: ' + [...p.incomplete, ...(absent ? sb.map((x) => 'step back: ' + x) : [])].join('; ') + ': call again once with the assigned model');
     if (c.replacedBy) die(`${id} was replaced by call ${c.replacedBy}: judge that one`);
@@ -1377,7 +1444,7 @@ function main(argv) {
     const pair = s.gate?.pair;
     if (c.seat && (!pair || pair[c.seat] !== id || c.best !== s.best)) die('Stale council seat');
     if (!c.seat && s.state === 'GATE' && roleRows('reviewer').length === 2) die('Use fresh council calls for this gate');
-    const who = identity(s, id); c.identity = who; c.judged = now();
+    const who = identity(s, id); c.identity = who; c.judged = now(); let disputed = [];
     if (c.requested.model !== 'root' && who.model && normModel(who.model) !== normModel(c.requested.model)) die(`${id} ran ${who.model} (${who.how}); roles assign ${c.requested.model}: call again with the assigned model`);
     if (c.seat) {
       c.verdicts = {...p.v};
@@ -1388,8 +1455,11 @@ function main(argv) {
         console.log('Council verdict retained. Awaiting the other independent seat. Identity: ' + (who.model || who.how));
         return;
       }
-      if (peer.status !== c.status || JSON.stringify(peer.ids) !== JSON.stringify(c.ids)) die('Council evidence differs between seats');
-      for (const k of c.ids) if (peer.verdicts[k] !== p.v[k]) p.v[k] = 'UNVERIFIED';
+      const other = pair[c.seat === 'A' ? 'B' : 'A'];
+      if (peer.status !== c.status || JSON.stringify(peer.ids) !== JSON.stringify(c.ids) || packetCtx(s, other) !== packetCtx(s, id)) { delete c.judged; delete c.identity; voidCouncil(s, `seat ${peer.seat}'s call ${other} and seat ${c.seat}'s call ${id}`); }
+      if (packetDigest(s, other) !== packetDigest(s, id)) die(`Council packets differ in the root's assignment only: ${CMD} call reviewer --key ${c.key} again with seat ${peer.seat}'s assignment, then judge that call`);
+      disputed = c.ids.filter((k) => peer.verdicts[k] !== p.v[k]);
+      for (const k of disputed) p.v[k] = 'UNVERIFIED';
     }
     const met = Object.entries(p.v).filter(([, v]) => v === 'MET').map(([k]) => k), notMet = Object.entries(p.v).filter(([, v]) => v === 'NOT_MET').map(([k]) => k);
     for (const [k, v] of Object.entries(p.v)) if (v === 'UNVERIFIED') delete s.reviewedFp[k];
@@ -1399,11 +1469,12 @@ function main(argv) {
     for (const r of p.rubricLines) s.proposals.push({ text: r, resolved: null });
     if (s.state === 'GATE' && s.gate) { s.gate.review = { call: id, ...(c.seat ? { calls: [pair.A,pair.B] } : {}), met, notMet, t: now() };
       if (c.seat) {
-        delete s.gate.pair;
-        if (Object.values(p.v).includes('UNVERIFIED')) console.log('Council unresolved. Compare the disputed claims against new evidence before calling both seats on the remaining scope.');
+        delete s.gate.pair; delete s.gate.narrow;
+        if (disputed.length) { s.gate.disputed = { ids: disputed, t: now() }; console.log(`Council disagreed on ${disputed.join(', ')}: they stay UNVERIFIED. Gather new evidence on the contested point (${CMD} run …), then call both seats with --narrow "<the point and the evidence>". No third judge decides it.`); }
+        else { delete s.gate.disputed; if (Object.values(p.v).includes('UNVERIFIED')) console.log('Both seats left claims UNVERIFIED: gather the evidence they lacked before calling both seats on the remaining scope.'); }
       } if (notMet.length) s.gate.failed = 'reviewer NOT_MET: ' + notMet.join(', '); }
     if (notMet.length) { s.needStep = 'the review found NOT_MET'; s.needBlock = false; }
-    save(s, { ev: 'judge', call: id, met, notMet, lost, gained, identity: who });
+    save(s, { ev: 'judge', call: id, met, notMet, lost, gained, identity: who, ...(disputed.length ? { disputed } : {}) });
     console.log(`judged ${id} (${who.model || 'model unverified: ' + who.how}): MET ${met.join(', ') || 'none'}; NOT_MET ${notMet.join(', ') || 'none'}${lost.length ? '; reopened: ' + lost.join(', ') : ''}${gained.length ? '; newly established: ' + gained.join(', ') : ''}. ${counts(s)}.`);
   }
   if (!COMMANDS[cmd] || a[0] === '--help' || a[0] === '-h') return COMMANDS.help(); // a help flag reads the usage and records nothing

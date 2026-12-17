@@ -1,7 +1,7 @@
 ---
 name: bridgecode
 description: Direct any coding task in this repository from goal to accepted result. Route the task, hold the rubric as the finish line, and run the work through the Bridgecode engine: shots aimed at every open criterion and built in one sitting, judged by goal runs of the real product, ratcheted on BEST; expensive tools only by computed signal or at the gate.
-version: 4.6.5
+version: 4.6.6
 ---
 
 # Bridgecode
@@ -52,7 +52,7 @@ Keep working until the next action needs the user or the task is done; a running
 | debug records under the method and the task's checks outnumber those under the work in a shot | a bertram-gilfoyle scan of the checks and the method | informs |
 | a budget crossed (`metrics`) | prune or distill | at the gate |
 
-You may call the kit early with a logged reason: a fresh reviewer for a judgment-only criterion. `report` shows kit calls against criteria established, so both overuse and underuse are visible. Loop-breakers each take the full step back from scratch and rebuild the stuck criteria in one sitting, judged by the same goal runs; you keep the candidate with the most criteria MET and no regression. A worktree is used only when independence requires it: parallel writers, or a read-only reviewer while you keep editing.
+You may call the kit early with a logged reason: a fresh reviewer for a judgment-only criterion. Routine independent review waits for the gate, once; a user who asks for a council is answered there, and needs no early pair. Each early reviewer is its own `call` with its own checked reply before `kit done`; one that never answers is called again or closed with `kit abandon <n> "<what happened>"`. `report` shows kit calls against criteria established, so both overuse and underuse are visible. Loop-breakers each take the full step back from scratch and rebuild the stuck criteria in one sitting, judged by the same goal runs; you keep the candidate with the most criteria MET and no regression. A worktree is used only when independence requires it: parallel writers, or a read-only reviewer while you keep editing.
 
 END_FLOW
 
@@ -143,7 +143,7 @@ The counterpart, great capabilities: one-shot prompting (a principle with its re
 
 ### ROLES AND INVOCATION
 
-Every role is you or a fresh clone of you unless `.bridgecode/engine/roles.json` (or `.bridgecode/roles.override.json`) assigns another model; `call <role>` prints the model, effort and spawn form. Roles: root (you: decide, build or brief, run, ratchet, report), builder-dynamic and builder-mechanical (one shot in one sitting, in the same tree unless independence needs a worktree), and the kit's roles: reviewer (fresh, read-only, blind to authorship), loop-breaker, explorer and planner. A delegate never changes a locked law check, only adds tests, never ratchets and is never simulated; its brief quotes the criteria. Spawn every Claude delegate with the native `Agent` tool, giving `model` and `effort` explicitly, never a fork, prompted "Read <packet path> and follow it.", and save its final reply verbatim as the call's `out.md`. A failed or substituted call is called again once with the assigned model; a second failure gets a fresh call.
+Every role is you or a fresh clone of you unless `.bridgecode/engine/roles.json` (or `.bridgecode/roles.override.json`) assigns another model; `call <role>` prints the model, effort and spawn form. Roles: root (you: decide, build or brief, run, ratchet, report), builder-dynamic and builder-mechanical (one shot in one sitting, in the same tree unless independence needs a worktree), and the kit's roles: reviewer (fresh, read-only, blind to authorship), loop-breaker, explorer and planner. A delegate never changes a locked law check, only adds tests, never ratchets and is never simulated; its brief quotes the criteria, the settled decisions and the proof that judges it, and a choice it leaves open comes back to you. An installed extension (cheapGPT, cLoop) only changes who runs these roles: never run its own commands or flow beside this engine. Where a role has two seats (A and B), both get the identical packet and assignment and are launched before either reply is read; a project override in `.bridgecode/roles.override.json` applies to both seats. Spawn every Claude delegate with the native `Agent` tool, giving `model` and `effort` explicitly, never a fork, prompted "Read <packet path> and follow it.", and save its final reply verbatim as the call's `out.md`. A failed or substituted call is called again once with the assigned model; a second failure gets a fresh call.
 
 ### MEMORY
 

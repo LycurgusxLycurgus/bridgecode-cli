@@ -182,7 +182,7 @@ test("shared gate runs one fresh oracle and protects BEST", t => {
  assert.match(ok(...run),/Fresh shared gate evidence/);
  const seat = {model:"root",effort:"medium"};
  write(".bridgecode/engine/roles.json",JSON.stringify({roles:{reviewer:[seat,seat]}}));
- const request = key => /call (\w+) \(reviewer\)/.exec(ok("call","reviewer","--key",key))[1];
+ const request = key => /call (\w+) \(reviewer, seat \w\)/.exec(ok("call","reviewer","--key",key))[1];
  const stale=request("A"),second=request("B"),first=request("A");
  assert.equal(state().calls[stale].replacedBy,first);
  assert.equal(state().calls[second].replacedBy,undefined);
@@ -197,16 +197,72 @@ test("shared gate runs one fresh oracle and protects BEST", t => {
  assert.deepEqual(state().gate.review.calls,[first,second]);
  assert.deepEqual(state().gate.review.met,[]);
  assert.match(ok("status"),/REVIEW SCOPE .*G2.C1/);
- const a=request("A"),b=request("B");
- for(const id of [a,b]){
-   write("temporary/demo/runs/"+id+"/out.md",reply);
-   ok("judge","--call",id);
- }
+ assert.deepEqual(state().gate.disputed.ids,["G2.C1"]);
+ refused(/new evidence/,"call","reviewer","--key","A");
+ assert.match(ok(...run),/Fresh shared gate evidence/);
+ refused(/--narrow/,"call","reviewer","--key","A");
+ const narrow="G2.C1 on zero: the fresh run prints abs(0) >= 0";
+ const narrowed = key => /call (\w+) \(reviewer, seat \w\)/.exec(ok("call","reviewer","--key",key,"--narrow",narrow))[1];
+ const a=narrowed("A");
+ refused(/same narrowed question/,"call","reviewer","--key","B","--narrow","another point");
+ const b=narrowed("B");
+ assert.match(fs.readFileSync(path.join(root,"temporary/demo/runs/"+b+"/packet.md"),"utf8"),/## The contested point[^\n]*\n.*abs\(0\)/);
+ const pb=path.join(root,"temporary/demo/runs/"+b+"/packet.md"),orig=fs.readFileSync(pb,"utf8");
+ const specOf=id=>/\n## Specification \(the user's original request, quoted verbatim from agentic\/rubric\.md[^\n]*\n([^]*?)\n\n## /.exec(fs.readFileSync(path.join(root,"temporary/demo/runs/"+id+"/packet.md"),"utf8"))?.[1];
+ for(const id of [first,second,a,b])assert.equal(specOf(id),"Return the absolute value.",id); // every council seat reads the same original request
+ for(const id of [a,b])write("temporary/demo/runs/"+id+"/out.md",reply);
+ ok("judge","--call",a);
+ fs.appendFileSync(pb,"Only seat B reads this.\n");
+ refused(/packets differ/,"judge","--call",b);
+ fs.writeFileSync(pb,orig);
+ ok("judge","--call",b);
  assert.deepEqual(state().gate.review.met,["G2.C1"]);
+ assert.equal(state().gate.disputed,undefined);
  write("unexpected.json","[]");
  refused(/unexpected.json/, ...run);
  ok("advance","LOOP","--why","retain a required new file");
  assert.equal(state().state,"LOOP");
+});
+
+test("council seats on different evidence spend the gate with a way out, never an impossible retry", t => {
+ const {ok, refused, step, write, state} = repo(t);
+ ok("init","KNOWN_SOLUTION","demo","council evidence");
+ write("agentic/rubric.md", RUBRIC.replace(/## Goals[^]*?### G2/, "## Goals\n### G2"));
+ step("define");ok("draft","contract");
+ ok("law","G2.C1","--check","node law.mjs","--files","law.mjs");
+ ok("baseline","G2.C1");ok("advance","LOOP");step("build");ok("shot");
+ write("add.mjs",module("a + b","Math.abs(x)"));
+ ok("run","--","node --check add.mjs");ok("ratchet");ok("advance","GATE");step("gate");
+ ok("recipe","E2E","--cmd","node law.mjs","--artifacts","stdout","single public operation");
+ const run = ["run","--shared-gate","one operation tested by the complete oracle","--suite-command","node law.mjs","--","node --check add.mjs"];
+ assert.match(ok(...run), /Fresh shared gate evidence/);
+ const seat = {model:"root",effort:"medium"};
+ write(".bridgecode/engine/roles.json",JSON.stringify({roles:{reviewer:[seat,seat]}}));
+ const request = key => /call (\w+) \(reviewer, seat \w\)/.exec(ok("call","reviewer","--key",key))[1];
+ const reply=STEP+"\n```json\n"+JSON.stringify({verdicts:[{id:"G2.C1",verdict:"MET",evidence:"absolute value",counterfeit:"constant",boundary:"zero",case:""}],fixes:[],rubric:[],ambiguities:[],optional:[]})+"\n```\n";
+ const way = /different evidence[\s\S]*advance LOOP --why[\s\S]*advance GATE again/;
+ // seat A judged, then a project fact changes every packet: seat B is refused at the call, with the way out
+ const a=request("A"); write("temporary/demo/runs/"+a+"/out.md",reply); ok("judge","--call",a);
+ ok("fact","the CI shell is PowerShell","--why","two runs failed on bash syntax");
+ const calls=Object.keys(state().calls).length;
+ refused(way,"call","reviewer","--key","B");
+ assert.equal(Object.keys(state().calls).length,calls); // the refused call left no seat behind
+ assert.ok(state().gate.councilVoid); assert.ok(state().calls[a].judged);
+ refused(way,"call","reviewer","--key","B");
+ refused(way,"advance","ACCEPT");
+ ok("advance","LOOP","--why","a project fact landed between the council seats");step("loop");
+ ok("advance","GATE");step("gate again");
+ assert.equal(state().gate.councilVoid,undefined);
+ assert.match(ok(...run), /Fresh shared gate evidence/);
+ // both seats called around a new fact, unjudged: the call says to retry seat A; judging B anyway spends the gate
+ const a2=request("A"); ok("fact","the CI runner has no network","--why","two installs timed out");
+ const outB=ok("call","reviewer","--key","B"), b2=/call (\w+) \(reviewer, seat B\)/.exec(outB)[1];
+ assert.match(outB,/call seat A again with --key A/);
+ for(const id of [a2,b2])write("temporary/demo/runs/"+id+"/out.md",reply);
+ ok("judge","--call",a2);
+ refused(way,"judge","--call",b2);
+ assert.equal(state().calls[b2].judged,undefined); assert.ok(state().gate.councilVoid);
+ ok("advance","LOOP","--why","a project fact landed between the council seats");
 });
 
 test("legacy specification preview preserves criteria and refuses conflicting sources",async()=>{
@@ -242,7 +298,8 @@ test("Git staging errors cannot record drafts or lock baselines", t => {
  assert.ok(state().laws["G2.C1"].lock);
  write(".bridgecode/roles.override.json","\uFEFF"+JSON.stringify({reviewer:{model:"test-bom"}}));
  assert.match(ok("status"),/test-bom/);
- const id=/call (\w+) /.exec(ok("call","builder-dynamic","--ids","G2.C1"))[1];
+ refused(/builders work in LOOP/,"call","builder-dynamic","--ids","G2.C1");
+ const id=/call (\w+) /.exec(ok("call","explorer","--ids","G2.C1"))[1];
  const folder="temporary/demo/runs/"+id+"/";
  assert.match(fs.readFileSync(path.join(root,folder,"packet.md"),"utf8"),/Execution shell/);
  write(folder+"out.md","first reply");
@@ -282,4 +339,130 @@ test("a failed e2e goal run cannot be waived at the same gate", t => {
  assert.match(ok("advance","LOOP"),/LOOP/);
  step("loop repair"); ok("advance","GATE"); step("gate again");
  ok("gate","waive-e2e","no e2e possible at this gate");
+});
+
+test("planner seats plan apart on identical packets; an override reaches both seats; builders wait for LOOP", t => {
+ const {root, ok, refused, write, state, step}=repo(t);
+ ok("init","KNOWN_SOLUTION","demo","seats");
+ write("agentic/rubric.md",RUBRIC); step("define"); ok("draft","first draft");
+ const rows=[{model:"seat-a",effort:"max",spawn:"spawn_agent"},{model:"seat-b",effort:"medium",spawn:"spawn_agent"}];
+ write(".bridgecode/engine/roles.json",JSON.stringify({edition:"codex",extensions:[],roles:{planner:rows}}));
+ refused(/builders work in LOOP/,"call","builder-mechanical","--ids","G1.C1");
+ const call=(...k)=>ok("call","planner","--ids","G1.C1",...k);
+ const outA=call(),a=/call (\w+) \(planner, seat A\)/.exec(outA)[1];
+ assert.match(outA,/spawn: spawn_agent: model seat-a, reasoning_effort max, fork_turns "none"/);
+ const b=/call (\w+) \(planner, seat B\)/.exec(call())[1];
+ assert.match(ok("call","planner","--ids","G1.C1","--key","B"),/seat B/); // a retry of the open seat replaces it
+ const b2=state().planPair.B; assert.notEqual(b2,b);
+ refused(/planner seat A and B has not returned/,"advance","LOOP");
+ const packet=p=>path.join(root,"temporary/demo/runs/"+p+"/packet.md");
+ for(const id of [a,b2]){fs.appendFileSync(packet(id),"Plan G1.\n");write("temporary/demo/runs/"+id+"/out.md",STEP);}
+ assert.match(ok("check","--call",a),/planner seat A returned/);
+ fs.appendFileSync(packet(b2),"Also decide G2.\n");
+ refused(/packets differ/,"check","--call",b2);
+ fs.writeFileSync(packet(b2),fs.readFileSync(packet(b2),"utf8").replace("Also decide G2.\n",""));
+ assert.match(ok("check","--call",b2),/both planner seats have returned/);
+ refused(/run recipe/,"advance","LOOP"); // the seats no longer hold DEFINE; its own needs do
+ write(".bridgecode/roles.override.json",JSON.stringify({planner:{model:"terra",effort:"medium"}}));
+ const next=["A","B"].map(()=>/spawn_agent: model (\S+), reasoning_effort (\w+)/.exec(call()).slice(1).join(" "));
+ assert.deepEqual(next,["terra medium","terra medium"]);
+ fs.unlinkSync(path.join(root,".bridgecode/roles.override.json"));
+ assert.match(ok("status"),/planner: seat-a max via spawn_agent \+ seat-b medium via spawn_agent/);
+});
+
+test("a packet-context change between planner seats restarts the pair as a fresh seat A; stale seats never count", t => {
+ const {root, ok, refused, write, state, step}=repo(t);
+ ok("init","KNOWN_SOLUTION","demo","seats");
+ write("agentic/rubric.md",RUBRIC); step("define"); ok("draft","first draft");
+ write(".bridgecode/engine/roles.json",JSON.stringify({edition:"codex",extensions:[],roles:{planner:[{model:"seat-a",effort:"max",spawn:"spawn_agent"},{model:"seat-b",effort:"medium",spawn:"spawn_agent"}]}}));
+ const call=(...k)=>ok("call","planner","--ids","G1.C1",...k), packet=p=>path.join(root,"temporary/demo/runs/"+p+"/packet.md");
+ const reply=(id,assign="Plan G1.\n")=>{fs.appendFileSync(packet(id),assign);write("temporary/demo/runs/"+id+"/out.md",STEP);};
+ const a=/call (\w+) \(planner, seat A\)/.exec(call())[1]; reply(a);
+ assert.match(ok("check","--call",a),/planner seat A returned/);
+ ok("fact","the CI shell is PowerShell","--why","two runs failed on bash syntax"); // engine-authored packet context changes
+ const out=call(), fresh=/call (\w+) \(planner, seat A\)/.exec(out)[1];
+ assert.match(out,/packet context changed since seat A[\s\S]*no longer counts[\s\S]*call planner again for seat B/);
+ assert.match(out,/spawn: spawn_agent: model seat-a, reasoning_effort max/); // the fresh seat A runs seat A's row
+ assert.deepEqual([state().planPair.A,state().planPair.B],[fresh,undefined]);
+ assert.equal(state().calls[a].attempts.length,1); // the earlier reply stays on record
+ assert.ok(fs.existsSync(path.join(root,state().calls[a].attempts[0].file)));
+ assert.match(fs.readFileSync(packet(fresh),"utf8"),/the CI shell is PowerShell/);
+ assert.match(ok("check","--call",a),/no longer a seat of the open planner pair/); // the stale seat's check counts for nothing
+ refused(/planner seat A and B has not returned/,"advance","LOOP");
+ reply(fresh); assert.match(ok("check","--call",fresh),/planner seat A returned/);
+ refused(/planner seat B has not returned/,"advance","LOOP");
+ const b=/call (\w+) \(planner, seat B\)/.exec(call())[1]; reply(b,"Also decide G2.\n");
+ refused(/packets differ[\s\S]*--key B/,"check","--call",b); // the same context, another assignment: a retry of seat B fixes it
+ const out2=call("--key","B"), b2=/call (\w+) \(planner, seat B\)/.exec(out2)[1];
+ assert.doesNotMatch(out2,/context changed/);
+ assert.equal(state().planPair.A,fresh);
+ reply(b2); assert.match(ok("check","--call",b2),/both planner seats have returned/);
+ refused(/run recipe/,"advance","LOOP"); // the seats no longer hold DEFINE; its own needs do
+});
+
+test("delegates that judge or choose read the original request verbatim; a legacy spec.md is the fallback", t => {
+ const {root, ok, write, step}=repo(t);
+ ok("init","KNOWN_SOLUTION","demo","source");
+ const legacy="TOKENS_USED: ~9\r\n## Intent\r\nAdd two integers, *exactly*.\r\n## Inputs\r\nTwo ints.\r\n";
+ write("agentic/spec.md",legacy); write("agentic/rubric.md",RUBRIC); step("define"); ok("draft","legacy contract");
+ const read=out=>fs.readFileSync(path.join(root,"temporary/demo/runs/"+/call (\w+)/.exec(out)[1]+"/packet.md"),"utf8");
+ const planner=read(ok("call","planner","--ids","G1.C1"));
+ assert.match(planner,/\n## Specification \(the user's original request, quoted verbatim from agentic\/spec\.md \(legacy\)[^\n]*\n### Intent\nAdd two integers, \*exactly\*\.\n### Inputs\nTwo ints\.\n\n## Criteria in scope/);
+ assert.doesNotMatch(planner,/TOKENS_USED/);
+ const spec="Add two integers.\nKeep `--flag` and ## literal text.";
+ write("agentic/rubric.md",RUBRIC.replace("## Goals","## Specification\n"+spec+"\n\n## Goals")); ok("draft","merged contract");
+ ok("law","G2.C1","--check","node law.mjs","--files","law.mjs"); ok("baseline","G2.C1");
+ ok("recipe","G1","--cmd","node g1.mjs","--artifacts","stdout","--files","add.mjs","--assert","G1.C1","--field","G1.C2=greeting","sum");
+ ok("advance","LOOP"); step("build");
+ const quoted=p=>p.includes("verbatim from agentic/rubric.md: the source the criteria, their scope and their exclusions answer to)\n"+spec+"\n\n## Criteria in scope");
+ for(const role of ["reviewer","builder-dynamic","explorer","loop-breaker"]){const p=read(ok("call",role,"--ids","G1.C1")); assert.ok(quoted(p),role); assert.doesNotMatch(p,/agentic\/spec\.md/,role);}
+ const dyn=read(ok("call","builder-dynamic","--ids","G1.C1"));
+ assert.match(dyn,/## The step back \([^\n]*start of your final reply: only the final reply is saved/); // a step back written before acting must reach the saved reply
+ assert.doesNotMatch(read(ok("call","builder-mechanical","--ids","G1.C1")),/## Specification/); // the mechanical brief states its exact result
+});
+
+test("a 4.6.5 task record continues under this engine after migrate", t => {
+ const {root, ok, refused, write, state, step}=repo(t);
+ ok("init","KNOWN_SOLUTION","demo","old record");
+ write("agentic/rubric.md",RUBRIC); step("define"); ok("draft","first draft");
+ const file=path.join(root,"agentic/tasks/demo/state.json"),before=state();
+ fs.writeFileSync(file,JSON.stringify({...before,version:"4.6.5"},null,1));
+ refused(/4\.6\.5 record: .*migrate --task demo/,"status");
+ assert.match(ok("migrate","--task","demo"),/migrated demo from 4\.6\.5: the record continues unchanged in DEFINE/);
+ const after=state();
+ assert.equal(after.version,before.version); assert.equal(after.migratedFrom,"4.6.5");
+ for(const k of ["state","best","est","recipes","laws","drafted","questions"])assert.deepEqual(after[k],before[k],k);
+ assert.ok(fs.existsSync(path.join(root,"agentic/tasks/demo/state-4.6.5.json")));
+ ok("status"); refused(/already/,"migrate","--task","demo");
+});
+
+test("an early reviewer kit call closes only on a checked reply from every reviewer it launched, or honestly abandoned (trial 02)", (t) => {
+ const r = repo(t), { ok, refused, step, write, state } = r;
+ ok("init", "KNOWN_SOLUTION", "demo", "fixture"); write("agentic/rubric.md", RUBRIC); step("define"); ok("draft", "first draft");
+ ok("recipe", "G1", "--cmd", "node g1.mjs", "--artifacts", "stdout", "--files", "add.mjs,g1.mjs", "--assert", "G1.C1", "--field", "G1.C2=the greeting line", "the goal script prints both");
+ ok("law", "G2.C1", "--check", "node law.mjs", "--files", "law.mjs"); ok("baseline", "G2.C1"); ok("advance", "LOOP");
+ step("shot 1"); ok("shot"); write("add.mjs", module("a + b", "Math.abs(x)")); ok("run", "--", "node --check add.mjs"); ok("run", "--goal");
+ assert.match(ok("kit", "reviewer", "the user asked for a council"), /council the user asked for included, is the gate's, once/);
+ const callId = (out) => /call (\w+) \(reviewer\)/.exec(out)[1];
+ const reply = (id) => write(`temporary/demo/runs/${id}/out.md`, STEP + "\n```json\n" + JSON.stringify({ verdicts: [{ id: "G1.C2", verdict: "MET", evidence: "hello friend", counterfeit: "an empty line", boundary: "greeting", case: "" }], fixes: [], rubric: [], ambiguities: [], optional: [] }) + "\n```\n");
+ const first = ok("call", "reviewer", "--ids", "G1.C2"), a = callId(first);
+ assert.match(first, /One agent for this call \(kit call 1\)/);
+ // trial 02: two agents launched on one call, no reply saved, the criterion judged and the kit closed on the missing replies
+ refused(/no reply saved/, "check", "--call", a);
+ refused(/awaits reviewer call/, "judge", "G1.C2", "MET", "both reviewers found no unsupported claim");
+ refused(/has no checked reply/, "kit", "done", "1", "both reviewers found no unsupported claims");
+ const b = callId(ok("call", "reviewer", "--ids", "G1.C2", "--key", "B")); // a second reviewer is its own call and keeps the first open
+ assert.equal(state().calls[a].replacedBy, undefined);
+ reply(a); assert.match(ok("check", "--call", a), /REPLY \w+ OK/);
+ refused(new RegExp(`call ${b} has no checked reply`), "kit", "done", "1", "both reviewers found no unsupported claims");
+ assert.match(ok("kit", "abandon", "1", "seat B never replied"), new RegExp(`call ${b} counts for nothing`));
+ refused(/already closed/, "kit", "done", "1", "late");
+ refused(/abandoned/, "judge", "--call", b);
+ assert.equal(state().kit[0].done.abandoned, "seat B never replied");
+ ok("judge", "G1.C2", "MET", "the greeting line reads hello friend; excludes an empty line");
+ // a retry under a new kit call: one call, its reply checked, then the kit closes
+ ok("kit", "reviewer", "judgment-only greeting"); const c = callId(ok("call", "reviewer", "--ids", "G1.C2"));
+ refused(/has no checked reply/, "kit", "done", "2", "met");
+ reply(c); ok("check", "--call", c); assert.match(ok("kit", "done", "2", "the reviewer found the greeting friendly"), /kit call 2 closed/);
+ assert.match(ok("ratchet"), /PASS/);
 });

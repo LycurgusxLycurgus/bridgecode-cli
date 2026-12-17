@@ -1,4 +1,4 @@
-BRIDGECODE 4.6.5 — QUICK GUIDE — exp edition (Claude Code root with Codex sub-agents, CLAUDE.md)
+BRIDGECODE 4.6.6 — QUICK GUIDE — exp edition (Claude Code root with Codex sub-agents, CLAUDE.md)
 
 Tell your agent the outcome you want. Bridgecode picks one of four routes and states it on the first line of its reply:
 
@@ -29,7 +29,7 @@ Writing, copy, frontend design and image generation start from the root model's 
 
 EXTENSIONS
 
-Without extensions every role is your current model. The cheapGPT extension (cheap, cheap-100) gives the building to cheaper models; the cLoop extension (town, high) gives planning, judging, loop-breaking and exploring to a two-model council. They work alone or together, and only change who runs each role. In this edition they use Opus and Fable as Claude Code sub-agents and gpt-6.1-terra, gpt-6-luna and gpt-6.1-sol through codex exec. Install them with --extension.
+Without extensions every role is your current model. The cheapGPT extension (cheap, cheap-100) gives the building to cheaper models; the cLoop extension (town, high) gives planning, judging, loop-breaking and exploring to a two-model council. They work alone or together, and only change who runs each role. In this edition they use Opus, Sonnet and Fable as Claude Code sub-agents and gpt-6.1-terra, gpt-6-luna and gpt-6.1-sol through codex exec. Install them with --extension.
 
 HOOKS AND FILES
 
