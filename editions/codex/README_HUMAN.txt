@@ -1,4 +1,4 @@
-BRIDGECODE 4.6.5 — QUICK GUIDE — codex edition (Codex, AGENTS.md)
+BRIDGECODE 4.6.6 — QUICK GUIDE — codex edition (Codex, AGENTS.md)
 
 Tell your agent the outcome you want. Bridgecode picks one of four routes and states it on the first line of its reply:
 

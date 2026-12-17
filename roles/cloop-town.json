@@ -3,14 +3,14 @@
   "profile": "town",
   "source": {
     "package": "cLoop",
-    "version": "1.2.4",
-    "commit": "106645b8e871d5f8e60c711e44e8b5a337302c39",
-    "file": "editions/<edition>/profiles/<profile>.md (ROLES AND INVOCATION)"
+    "version": "1.5.1",
+    "commit": "281aff2c3e3e8d51a9c2ee1f42452cd154efa763",
+    "file": "editions/<edition>/profiles/catalog.json (council, explorer, root)"
   },
   "editions": {
     "codex": {
       "root": "gpt-6.1-sol medium",
-      "turnLine": "CLOOP town: the council (gpt-6.1-terra max + gpt-6.1-sol medium) drafts apart, judges apart and blind (any reproduced violation blocks) and breaks loops apart; explorers gpt-6.1-terra medium; the root merges by the merge card.",
+      "turnLine": "CLOOP town (1.5.1): the council (seat A gpt-6.1-terra max + seat B gpt-6.1-sol medium) plans and judges apart on identical packets; a disagreement stays UNVERIFIED until new evidence narrows it; explorers gpt-6.1-terra medium.",
       "rows": [
         {
           "role": "planner",
@@ -72,7 +72,7 @@
     },
     "claude": {
       "root": "Opus 5.5 medium",
-      "turnLine": "CLOOP town: the council (Sonnet 5.5 xhigh + Opus 5.5 medium) drafts apart, judges apart and blind (any reproduced violation blocks) and breaks loops apart; explorers Sonnet 5.5 medium; the root merges by the merge card.",
+      "turnLine": "CLOOP town (1.5.1): the council (seat A Sonnet 5.5 xhigh + seat B Opus 5.5 medium) plans and judges apart on identical packets; a disagreement stays UNVERIFIED until new evidence narrows it; explorers Sonnet 5.5 medium.",
       "rows": [
         {
           "role": "planner",
@@ -134,7 +134,7 @@
     },
     "exp": {
       "root": "Opus 5.5 medium",
-      "turnLine": "CLOOP town: the council (Opus 5.5 medium + gpt-6.1-terra max) drafts apart, judges apart and blind (any reproduced violation blocks) and breaks loops apart; explorers gpt-6.1-terra medium; the root merges by the merge card.",
+      "turnLine": "CLOOP town (1.5.1): the council (seat A Opus 5.5 medium + seat B gpt-6.1-terra max) plans and judges apart on identical packets; a disagreement stays UNVERIFIED until new evidence narrows it; explorers gpt-6.1-terra medium.",
       "rows": [
         {
           "role": "planner",

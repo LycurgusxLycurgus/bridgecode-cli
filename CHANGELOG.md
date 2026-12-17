@@ -1,5 +1,35 @@
 # Changelog
 
+## 4.6.6
+
+You should be able to hand off a task once and trust that the people reviewing it know what you asked for. Bridgecode 4.6.6 brings your recorded specification into the review and pairs cheapGPT 1.11.0 builders with the cLoop 1.5.1 council.
+
+Before this release, a reviewer could judge the work without seeing your original request. A reviewer could be launched early in the loop and then again at the gate. A review that never came back could still be counted toward a verdict. Now routine review happens at the gate, and the engine checks that every requested reply arrived before giving the review credit.
+
+### What changes for you
+
+- **Roles from the latest releases.** cheapGPT `cheap` and `cheap-100` come from cheapGPT 1.11.0 (commit 7da89f6), and cLoop `town` and `high` from cLoop 1.5.1 (commit 281aff2). The reviewer, root and planner rows follow those profiles. cheapGPT has no loop-breaker, so that row takes the cheapGPT Planner's model. Each profile's turn line says how its roles work. `.bridgecode/roles.override.json` still applies to every row of a role, both council seats included, and removing it restores the shipped defaults.
+- **Your words reach every judge.** Reviewers, council seats, planners, loop-breakers, explorers and dynamic builders get the specification recorded in `## Specification` in `agentic/rubric.md` (or the contents of a legacy `agentic/spec.md`). A mechanical builder's brief states its exact result instead.
+- **Builders get a brief they can finish.** The brief quotes the criteria, the settled decisions and the proof that judges the work. An open choice goes back to the root. A mechanical builder does the unambiguous work and stops at the first ambiguous case. Builders are called in LOOP only. The full step back now goes in the builder's final reply, which is the reply that is saved. Before, a step back written only before acting was lost.
+- **Review once, at the gate.** Routine independent review, including a council you asked for, belongs to the gate and happens once. A reviewer called in LOOP answers the open `kit reviewer` call as one agent. Any other reviewer is its own call, made with `--key` so it does not replace the first. In the evaluation trials, rerunning the same task on the same notice after this fix took the reviewer launches from four to two, and both verdicts were kept.
+- **No verdict without a reply.** `kit done` on a reviewer kit call is refused until every reviewer it launched has a checked reply that meets the contract. A criterion that a launched reviewer has not answered cannot be judged. A reviewer that never replies is called again, or the call is closed with `kit abandon <n> "<what happened>"`, which settles nothing and leaves its signals open. This fixes a case seen in an evaluation trial: a reviewer call was launched twice and never saved a reply, yet the criterion was judged MET and the kit call was closed citing both reviewers.
+- **A council that stays independent.** With two planner seats, both plan separately from the same packet, and the state waits for both before you leave it. Council reviewer packets must be identical. If the engine's part of the planner packet changes between seats (a project fact, the criteria, a recipe or BEST), the earlier pair stops counting but keeps its replies, and the next call is a fresh seat A. A seat whose assignment alone differs is retried with its `--key`. If the reviewer packet changes after one seat was judged, the gate's council is used up: run `advance LOOP --why`, then `advance GATE` again. When the seats disagree, the claims stay UNVERIFIED. A new pair is called only after a new run, with `--narrow` naming the contested point. No third judge decides.
+- **The right launch form on Codex.** `call` prints the `spawn_agent` form for Codex rows. It used to print the Agent tool form.
+
+### Update
+
+Finish tasks started on 4.6.4-exp-build-11 or the local evaluation build 12 with their original engine first. A task started on 4.6.5 carries over. `update` checks the 4.6.5 installation against a trusted snapshot. After that, `migrate` continues the task record unchanged, with its state, BEST and records.
+
+```sh
+git -C <clone> fetch --tags && git -C <clone> checkout v4.6.6
+node <clone>/bin/bridgecode.mjs update --project . --dry-run
+node <clone>/bin/bridgecode.mjs update --project .
+node <clone>/bin/bridgecode.mjs doctor --project .
+node .bridgecode/engine/engine.mjs migrate --task <slug>
+```
+
+Run `migrate` once for each active 4.6.5 task. If you installed from the archive, keep the CLI at its original path and use 4.6.6 for both `update` and `doctor`.
+
 ## 4.6.5
 
 Stable release. Consolidates the changes from the local evaluation build 12.
