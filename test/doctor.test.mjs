@@ -38,8 +38,8 @@ test("doctor warns when hooks are disabled",async t=>{
  const r=await inspectInstallation({project:root,packageRoot:PACKAGE_ROOT});
  assert.ok(r.warnings.some(w=>/Hooks are disabled/.test(w)),r.warnings.join("\n"));
 });
-test("doctor warns on a Bridgecode block in AGENTS.md under exp",async t=>{
- const r=await project(t,"exp",{"AGENTS.md":"# Team\n<!-- bridgecode:managed:start version=\"4.3.2\" schema=\"2\" -->\nold core\n<!-- bridgecode:managed:end -->\n"});
+test("doctor warns on a Bridgecode block in AGENTS.md under fusion",async t=>{
+ const r=await project(t,"fusion",{"AGENTS.md":"# Team\n<!-- bridgecode:managed:start version=\"4.3.2\" schema=\"2\" -->\nold core\n<!-- bridgecode:managed:end -->\n"});
  assert.equal(shape(r).length,1);assert.match(shape(r)[0],/AGENTS\.md holds an orchestration block/);
 });
 test("doctor names a roles override and flags one that is not JSON",async t=>{

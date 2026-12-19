@@ -1,10 +1,12 @@
 import { lstat, readdir } from "node:fs/promises";
 import path from "node:path";
-import { EXTENSIONS, rolesSource } from "./manifest.mjs";
+import { EXTENSIONS, rolesSource, canonicalEdition, EDITION_ALIASES } from "./manifest.mjs";
 
 export const ROLES = ["planner", "reviewer", "loop-breaker", "explorer", "builder-dynamic", "builder-mechanical"];
 export const CODEX_EXEC_PERMISSION = "Bash(codex exec:*)";
-const SPAWNS = { codex: ["spawn_agent"], claude: ["Agent tool"], exp: ["Agent tool", "codex exec"] };
+const SPAWNS = { codex: ["spawn_agent"], claude: ["Agent tool"], fusion: ["Agent tool", "codex exec"] };
+// An edition's roles under its current or its former name: 4.6.7 roles data says fusion, the 4.6.6 snapshot says exp.
+const editionNames = edition => [...new Set([edition, canonicalEdition(edition), ...Object.keys(EDITION_ALIASES).filter(from => EDITION_ALIASES[from] === canonicalEdition(edition))])];
 
 // "cloop:town" -> "cloop-town"; at most one profile per extension.
 export function normalizeExtensions(specs) {
@@ -22,10 +24,10 @@ export const extensionName = id => id.split("-")[0];
 
 // One extension's vendored roles data for one edition: rows, the recommended root and the turn line.
 export function parseRoles(text, edition, id = "extension") {
-  const data = JSON.parse(text), e = data.editions?.[edition];
+  const data = JSON.parse(text), e = editionNames(edition).map(n => data.editions?.[n]).find(Boolean);
   if (!data.source?.commit || !/^[0-9a-f]{40}$/.test(data.source.commit)) throw new Error(`${id}: roles data needs its source commit`);
   if (!e || !Array.isArray(e.rows) || !e.rows.length) throw new Error(`${id}: no roles for the ${edition} edition`);
-  for (const r of e.rows) if (!ROLES.includes(r.role) || !r.model || !r.effort || !SPAWNS[edition].includes(r.spawn) || !["fresh", "inherits"].includes(r.context) || !["required", "optional"].includes(r.claim)) throw new Error(`${id}: invalid roles row: ${JSON.stringify(r)}`);
+  for (const r of e.rows) if (!ROLES.includes(r.role) || !r.model || !r.effort || !SPAWNS[canonicalEdition(edition)].includes(r.spawn) || !["fresh", "inherits"].includes(r.context) || !["required", "optional"].includes(r.claim)) throw new Error(`${id}: invalid roles row: ${JSON.stringify(r)}`);
   if (typeof e.turnLine !== "string" || !e.turnLine || e.turnLine.includes("\n") || e.turnLine.length > 300) throw new Error(`${id}: the turn line is one line of at most 300 characters`);
   return { rows: e.rows, turnLine: e.turnLine, root: e.root, source: data.source };
 }
@@ -57,6 +59,8 @@ const STANDALONES = {
   cloop: { dir: ".cloop", engine: "cloop.mjs", marker: "cloop", hookScript: ".claude/hooks/cloop-turn.mjs", hookConfig: ".claude/settings.json", hookTags: ["cloop-turn.mjs", "cloop:"], emptyConfigKeys: [], legacy: { path: "cloop.mjs", header: "// cLoop tool: the flow, the escalation ladder" }, choices: ["town", "high"], profiles: { town: "town", high: "high" } },
 };
 const INSTRUCTIONS = ["AGENTS.md", "CLAUDE.md"];
+// The owner's issue sink in a cheapGPT 1.11.1 or cLoop 1.5.2 folder: not the standalone's, and its own uninstaller keeps it.
+const OWNER_FILE = "report-sink.json";
 const markers = name => [`<!-- ${name}:managed:start -->`, `<!-- ${name}:managed:end -->`];
 const isDir = p => lstat(p).then(i => i.isDirectory(), () => false);
 
@@ -66,7 +70,8 @@ export async function detectStandalones(read, root) {
   for (const p of INSTRUCTIONS) instructions.push((await read(p))?.toString("utf8") ?? "");
   for (const [name, s] of Object.entries(STANDALONES)) {
     let profile = null, present = false;
-    if (root && await isDir(path.join(root, s.dir))) present = true;
+    // A folder that holds only the owner's report sink is what the standalone's own uninstaller leaves: not an install.
+    if (root && await isDir(path.join(root, s.dir)) && (await readdir(path.join(root, s.dir))).some(n => n !== OWNER_FILE)) present = true;
     const state = await read(s.dir + "/state.json").catch(() => null);
     if (state) { present = true; try { profile = JSON.parse(state.toString("utf8")).profile ?? null; } catch { profile = null; } }
     const start = `${name}:managed:start`;
@@ -138,7 +143,7 @@ function withoutToml(text, createdTable) {
 
 // The exact removal for each found standalone: [{path, bytes (null = remove), what}], plus the folders to drop once empty.
 export async function planStandaloneRemoval(read, root, found, { keepPermission = false } = {}) {
-  const items = [], dirs = [], current = new Map();
+  const items = [], dirs = [], keeps = [], current = new Map();
   const get = async p => current.has(p) ? current.get(p) : read(p);
   const put = (p, bytes, what) => { current.set(p, bytes); const i = items.findIndex(x => x.path === p); if (i >= 0) items[i] = { path: p, bytes, what: items[i].what + "; " + what }; else items.push({ path: p, bytes, what }); };
   for (const { name } of found) {
@@ -151,17 +156,18 @@ export async function planStandaloneRemoval(read, root, found, { keepPermission 
       const next = text === undefined ? null : withoutBlock(text, name, file);
       if (next !== null) put(file, next.trim() ? Buffer.from(next) : null, `the ${name} managed block`);
     }
-    const engineDir = path.join(root, s.dir), unknown = [];
+    const engineDir = path.join(root, s.dir), unknown = [], kept = [];
     if (await isDir(engineDir)) {
       for (const e of await readdir(engineDir, { withFileTypes: true })) {
-        if (e.isFile() && ["state.json", s.engine, "flow.json"].includes(e.name)) put(`${s.dir}/${e.name}`, null, `${name}'s ${e.name === "state.json" ? "install record" : e.name === s.engine ? "engine" : "flow"}`);
+        if (e.isFile() && e.name === OWNER_FILE) kept.push(`${s.dir}/${e.name}`);
+        else if (e.isFile() && ["state.json", s.engine, "flow.json"].includes(e.name)) put(`${s.dir}/${e.name}`, null, `${name}'s ${e.name === "state.json" ? "install record" : e.name === s.engine ? "engine" : "flow"}`);
         else if (e.isDirectory() && e.name === "cards") {
           for (const c of await readdir(path.join(engineDir, "cards"), { withFileTypes: true }))
             if (c.isFile() && c.name.endsWith(".md")) put(`${s.dir}/cards/${c.name}`, null, `${name}'s card`); else unknown.push(`${s.dir}/cards/${c.name}`);
           dirs.push(`${s.dir}/cards`);
         } else unknown.push(`${s.dir}/${e.name}`);
       }
-      dirs.push(s.dir);
+      if (kept.length) keeps.push(...kept); else dirs.push(s.dir); // the folder goes only once empty
     }
     if (unknown.length) throw new Error(`${s.dir}/ holds files ${name} does not install (${unknown.join(", ")}), so removing it would delete them; move them out of ${s.dir}/, then re-run bridgecode install --replace-standalones`);
     if (await get(s.hookScript)) put(s.hookScript, null, `${name}'s hook script`);
@@ -177,7 +183,7 @@ export async function planStandaloneRemoval(read, root, found, { keepPermission 
     }
     if (s.legacy && (await get(s.legacy.path))?.toString("utf8").includes(s.legacy.header)) put(s.legacy.path, null, `${name} 1.1's engine at the project root`);
   }
-  return { items, dirs: dirs.sort((a, b) => b.length - a.length) };
+  return { items, dirs: dirs.sort((a, b) => b.length - a.length), keeps };
 }
 // Proof that nothing of the standalones remains in the projected files.
 export async function verifyStandalonesRemoved(read, found, plan) {
@@ -198,11 +204,12 @@ export function standaloneMessage(found, plan, { project = ".", edition } = {}) 
     ...plan.items.filter(i => !/\/cards\//.test(i.path)).map(i => `- ${i.bytes === null ? "remove" : "edit"} ${i.path}: ${i.what}`),
     ...plan.dirs.filter(d => d.endsWith("/cards")).map(d => { const cards = plan.items.filter(i => i.path.startsWith(d + "/")).map(i => i.path.slice(d.length + 1)); return `- remove ${d}/: ${cards.length} card${cards.length === 1 ? "" : "s"} (${cards.join(", ")})`; }),
     ...plan.dirs.filter(d => !d.endsWith("/cards")).map(d => `- remove the folder ${d}/ once empty`),
+    ...plan.keeps.map(p => `- keep ${p}: the owner's report sink, not the standalone's`),
     `Ask the user whether to remove it. On a yes run: bridgecode install --project ${project} --replace-standalones`,
-    `Then they choose the extension: bridgecode install --project ${project} --edition ${edition ?? "codex|claude|exp"} ${suggestions(found)}`,
+    `Then they choose the extension: bridgecode install --project ${project} --edition ${edition ?? "codex|claude|fusion"} ${suggestions(found)}`,
   ].join("\n");
 }
 export function replacedMessage(found, { project = ".", edition } = {}) {
   return found.map(f => `Removed standalone ${f.name}${f.profile ? ` (${f.profile})` : ""}.`).join(" ") +
-    ` Choose the extension and re-run: bridgecode install --project ${project} --edition ${edition ?? "codex|claude|exp"} ${suggestions(found)}`;
+    ` Choose the extension and re-run: bridgecode install --project ${project} --edition ${edition ?? "codex|claude|fusion"} ${suggestions(found)}`;
 }

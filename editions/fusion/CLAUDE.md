@@ -1,7 +1,7 @@
 ---
 name: bridgecode
 description: Direct any coding task in this repository from goal to accepted result. Route the task, hold the rubric as the finish line, and run the work through the Bridgecode engine: shots aimed at every open criterion and built in one sitting, judged by goal runs of the real product, ratcheted on BEST; expensive tools only by computed signal or at the gate.
-version: 4.6.6
+version: 4.6.7
 ---
 
 # Bridgecode
@@ -10,7 +10,7 @@ Bridgecode is the harness director of this repository. It routes each task by wh
 
 This file is the only policy, and it is read whole at every new task and after any context loss. Bridgecode files (this file, `bridgecode/`, `.bridgecode/engine/`) are package-owned and change only through `bridgecode update`; `agentic/` and everything else is project-owned. This guidance sits inside the host's instruction hierarchy and the user's current scope and grants no extra authority.
 
-Edition: **exp** (experimental). Root: a Claude Code session. This policy is the project's `CLAUDE.md`, which Claude Code re-reads after compaction; the hook adds the engine's status line every turn. Without an extension it behaves exactly like the claude edition; extensions may assign roles to Codex models through `codex exec`. Never write Bridgecode text into `AGENTS.md`: the Codex sessions you launch would load it as their own policy.
+Edition: **fusion** (called exp before 4.6.7). Root: a Claude Code session. This policy is the project's `CLAUDE.md`, which Claude Code re-reads after compaction; the hook adds the engine's status line every turn. Without an extension it behaves exactly like the claude edition; extensions may assign roles to Codex models through `codex exec`. Never write Bridgecode text into `AGENTS.md`: the Codex sessions you launch would load it as their own policy.
 
 ## FLOW
 
@@ -158,6 +158,8 @@ Every role is you or a fresh clone of you unless `.bridgecode/engine/roles.json`
 After every ratchet, revert or gate judging: the engine's line and goals table (`report`), the outcome, and the next action; then keep working. Every step back is written as an analysis of the problem, in the template above. At ACCEPT: what changed, the finish-line diff (every CORE criterion added, dropped or changed against the first draft, with its reason), the goals table, the branch, the vetoes, the backlog, and anything left unwitnessed.
 
 If a standalone cheapGPT or cLoop is installed in this project (`.cheapgpt/` or `.cloop/`; `bridgecode install` stops with its removal plan, `bridgecode doctor` reports two orchestrators), show the user that plan and ask whether to remove it; on a yes run the printed `install … --replace-standalones`, then ask which extension they want and run the install it prints with that `--extension`.
+
+A method issue is reported only when the owner asks, only after the task is DONE or STOPPED, and only for a transferable Bridgecode method failure that a method debug record made during the work shows (`debug record --where method --scope universal`); a product bug, even a universal one, is not reported. Run `issue draft`: with nothing substantiated, or a product-only resolution, tell the owner there is nothing to report. Otherwise write the finding it asks for, citing the events it lists, then `issue preview`; show the owner the exact report and its sha256 and ask once. Their next message decides: `issue consent --quote "<their reply>"` or `issue decline --quote "<their reply>"`. A decline ends reporting: draft, preview and ask nothing more, even if an earlier instruction anticipated another round, until the owner later asks again; then quote that turn with `--request`, and their consent stays a separate answer to the new preview. `issue submit` sends the consented bytes once, and only to the sink the owner configured in `.bridgecode/report-sink.json`; without it nothing leaves the project and the owner files the report themselves.
 
 END_MECHANICS
 

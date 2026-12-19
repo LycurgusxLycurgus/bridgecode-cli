@@ -1,6 +1,6 @@
 {
   "package": "@bridgecode/cli",
-  "version": "4.6.6",
+  "version": "4.6.7",
   "schemaVersion": 3,
   "files": {
     "bridgecode/bertram-gilfoyle.md": "1c9fc729f12ea296c62160d9480dcd01f436722b1da5954990863185d8bf3f3d",
@@ -16,7 +16,7 @@
     "bridgecode/copywriting.md": "2eb32824792b4d4033c0c6c201a539cbcb8f2715b734c10fb6a2c4c2f95597b2",
     "bridgecode/design.md": "7962cc99f8b4be174f473d5b0dac216a51cc6425b9c30fa82584f8dc2ce23628",
     "bridgecode/imagegen.md": "2a6b761aaa4868347238609044fe4285f3945ad5c5003786bd3004d889f393bc",
-    "engine/engine.mjs": "22e59ba75ccee6bf1c8541a08b494be53901bfbb54d0f539a37280cdb5d37e98",
+    "engine/engine.mjs": "1e34382cf3b47d28619f4de35f14f0d7cd00adb37b5742bbd60dbdccb4a6e0a7",
     "engine/cards/flow.md": "ccc217d67b9653104d52fa63977abe19fcb95e8f5e566c09f4f85f852e782ca9",
     "engine/cards/define.md": "fc9b1a900c65421b49dcb594f8e1b131b9356ba53c29a58463869130cfd36bbb",
     "engine/cards/loop.md": "22c70ea6983f6f908cb921bb412e704be2b12a35b68649e1ae8488f06a05076e",
@@ -24,23 +24,23 @@
     "engine/cards/gate.md": "a7b6dc2276f984cc1ba815e265d3ac2e687a8e4eb753be3f8c54c2aa4a5b54c5",
     "engine/cards/redefine.md": "09654d5071a195305d44e34680b4c51bc3c2df534225bb7d79c723be58f177ea",
     "engine/cards/accept.md": "3bc0db89604680ae7d6c9eec4ee96bca945c6efc22feee5a4e933db1a1db6f61",
-    "engine/cards/done.md": "1ef1ba53a7d8a6d1367bb950838e57dd70730969219202c049391dbbef75e9ce",
+    "engine/cards/done.md": "7d75cf1f936c60e62c9fdaf0e793c2d9ae47a147210730f1aa2443c246187c53",
     "engine/cards/planner.md": "256679b73a6602f73a2ec30f355b2ba7d6431c31b47221d71d40032d280b4eb9",
     "engine/cards/judge.md": "a644dfb741c0f5e6a9fac2f3e0b595ebca0433b43ea5872aca49326fc011b314",
     "engine/cards/breaker.md": "c66b692fb6b5b5a854cdc466c824893fbc85896bf1793746ae68002dbacbbb00",
     "engine/cards/explorer.md": "59facda561e3f723824f9a9e8068f8ad5b2cc6ef1a0fae93ee9cd001c3cd9000",
     "engine/cards/dynamic.md": "15ef5560c178579e2379f397a5602bc2ebf5c591adcff33e5bdef8c4f5d285ec",
     "engine/cards/mechanical.md": "057cb49040f3c7bfbe98978c96b634758114266010f696fe2add0867c5f2442e",
-    "roles/cheapgpt-cheap.json": "e462769aeee4700fd8b21eb28bd23149056f4724c7752f57f4a57aeff3dc61fd",
-    "roles/cheapgpt-cheap-100.json": "38d14a294e848855fdc2987d2e79171b0b26e692550521f4cb6852e151f4fa2d",
-    "roles/cloop-town.json": "7c963627e537ba390fb506f0d34aaf572ef6f8b1570ad855fcb1cd85b65c8816",
-    "roles/cloop-high.json": "008d1e05cfa6e4f792905d3a136f6759e0aeb2b4d0db7d1ac4c61a3ee8e2dbf6",
-    "editions/codex/AGENTS.md": "c1223affcc2d84822ea1aa1ff2b2e961c324acbd6979fe5ebcee3a5c726b9a05",
-    "editions/codex/README_HUMAN.txt": "5ce6ce286d6c7ce378ac5244dc4976653ac581fe0d49556def0bd50b904270ee",
-    "editions/claude/CLAUDE.md": "9a66c9891ea99390ae1b536d811e762e886bf0d5ce19386bc9a7255021321478",
-    "editions/claude/README_HUMAN.txt": "b8934c035ee48cd7b6aa162ae60cbe0c69af597389f02951a523d7c551b75672",
-    "editions/exp/CLAUDE.md": "532c84d4ad60512ca5e7f6f24f619118a4167f9a2aa7ddb6b2ef16a3b925af5a",
-    "editions/exp/README_HUMAN.txt": "306f746989c180fc4e9ec3b5b3f95d6d81775511e1cc70fb57f656eb1eb02e51"
+    "roles/cheapgpt-cheap.json": "0aa47d9c94993406aa060c0e9476be07d2e0c232b45a8bf3042aaa0c41da75f8",
+    "roles/cheapgpt-cheap-100.json": "9e97a7586f90595f6ef4ccbc40ce2760dee154d1af52c226e73a15198e14a441",
+    "roles/cloop-town.json": "c56d28b2b6583dcd6229f591b14c58f80d439327cda28f3ffb5bd58110a5bbb7",
+    "roles/cloop-high.json": "40133030fb097f766c7dc1d373432babdb418bbe8526dfa5f3b757c4933b882f",
+    "editions/codex/AGENTS.md": "e7e26c80bf459c25dbbad18a224fdecfbc0bca0faafb0d5467bb1281547e671b",
+    "editions/codex/README_HUMAN.txt": "df9603e22c728f416c1bae119141ed0c5009bcbc97654e91f24d7882e700af72",
+    "editions/claude/CLAUDE.md": "87d036523bf3ad061eae44118f33b295a0b2a390e393d324ab7efcbf7082362c",
+    "editions/claude/README_HUMAN.txt": "1206ed34b89cafcb4b1432288772527a0988be716fb98efbc3ff6e4606aa4320",
+    "editions/fusion/CLAUDE.md": "ba78561e04820d05c7a9543fc1c57eabb32ee8966712890af54eeba5a2905b63",
+    "editions/fusion/README_HUMAN.txt": "6dc4fcf25f889d6ed405cb631da07e94d186c5c6675708addd81b0786037dc5c"
   },
-  "hookHash": "558a07898dd336bfe5f6d62fcc7dfa3c35efff2288cd0a4a314129b9ee13068b"
+  "hookHash": "612bd245f4676147ae629631e813b620601f625f06bb0c237439393556459476"
 }

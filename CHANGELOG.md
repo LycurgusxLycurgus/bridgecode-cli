@@ -1,5 +1,38 @@
 # Changelog
 
+## 4.6.7
+
+### Give a maintainer enough to fix the problem
+
+Your agent finished the task, but you had to step in because Bridgecode took a wrong turn. You remember what went wrong. The maintainer needs a way to make it happen again.
+
+With Bridgecode 4.6.7, you can ask your agent to turn the task record into a bug report. You can leave the rest of the conversation private.
+
+### What goes into a useful report?
+
+Suppose a reviewer never answers, yet the agent marks the review complete. A useful report tells the maintainer which steps led there, what Bridgecode accepted and what it should have refused. It also gives them a check they can run after the repair.
+
+We tried this with that exact defect in an older release. Given only the report and the affected source, a fresh maintainer reproduced the failure, wrote a failing test and fixed it.
+
+### You decide what leaves your project
+
+After a task finishes or stops, ask your agent to draft an issue. It needs a recorded problem with Bridgecode itself. A failing test in your application alone stays local.
+
+Read the exact report before you decide. Bridgecode checks for common signs of sensitive information and ties your approval to the text you saw. If the text changes, you get another look. Nothing is sent unless you approve it and have configured a destination.
+
+### Updating from 4.6.6
+
+If you use Claude Code with Codex delegates, your edition is now called **Fusion**. Update in place to keep your hooks, permissions and extensions. The old `--edition exp` spelling still works.
+
+Follow the [update guide](https://github.com/LycurgusxLycurgus/bridgecode-cli/blob/v4.6.7/README.md#update-an-existing-installation). For each active 4.6.6 task, run `node .bridgecode/engine/engine.mjs migrate --task <slug>` once to continue from the same saved work.
+
+### Changelog
+
+- Added issue drafts, previews and consent for a specific report. Declining ends the process until you ask again.
+- Improved test helper counting and kept step-back files out of product directories.
+- Reviewer kits now require a valid reply that still matches the one checked.
+- Renamed EXP to Fusion and refreshed the role profiles from cheapGPT 1.11.1 and cLoop 1.5.2. Model assignments stay the same.
+
 ## 4.6.6
 
 You should be able to hand off a task once and trust that the people reviewing it know what you asked for. Bridgecode 4.6.6 brings your recorded specification into the review and pairs cheapGPT 1.11.0 builders with the cLoop 1.5.1 council.

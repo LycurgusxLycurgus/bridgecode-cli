@@ -1,4 +1,4 @@
-import { sha256, EDITIONS } from './manifest.mjs';
+import { sha256, editionDef } from './manifest.mjs';
 import { CODEX_EXEC_PERMISSION } from './extensions.mjs';
 
 const SCRIPT = 'bridgecode-turn.mjs';
@@ -7,7 +7,7 @@ export function hookEntries(root, edition = 'codex', legacy = false) {
   // A JSON double-quoted absolute path works for spaces in supported shell hosts.
   // Reject shell-expansion characters instead of treating JSON escaping as shell escaping.
   if(/["`$%\r\n]/.test(root))throw new Error('Project path cannot be safely registered as a hook command; use --no-hooks');
-  const command=`node "${root.replaceAll('\\','/')}/${EDITIONS[edition].hookPath}"`;
+  const command=`node "${root.replaceAll('\\','/')}/${editionDef(edition).hookPath}"`;
   if(edition==='codex')return {
     UserPromptSubmit:{hooks:[{type:'command',command,timeout:10,additionalContextLimit:legacy?1000:2000}]},
     SessionStart:{matcher:'^compact$',hooks:[{type:'command',command,timeout:10,additionalContextLimit:legacy?9000:32000}]},
@@ -27,7 +27,7 @@ export function parseHookConfig(bytes) {
 export const ownedEntries = list => (list??[]).filter(e=>e.hooks?.some(h=>h.command?.includes(SCRIPT)));
 export function entryHash(entry){return sha256(JSON.stringify(entry));}
 
-// Merge Bridgecode's hook entries and, under exp, the shared codex exec permission into one config file.
+// Merge Bridgecode's hook entries and, under fusion, the shared codex exec permission into one config file.
 // permission: {need, added} — added records whether Bridgecode added the entry (true) or found it (false).
 export function mergeHooks(bytes,root,previous,enabled,edition='codex',permission=null) {
   const existed=Boolean(bytes);

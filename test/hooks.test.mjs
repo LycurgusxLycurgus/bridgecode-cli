@@ -10,7 +10,7 @@ import { fixture, PACKAGE_ROOT } from "./helpers.mjs";
 const crossed=["test volume 95% of production LOC (> 90%): run the prune pass toward 30% at the next GATE consolidation","agentic/architecture.md ~31000 tokens (> 30k): distill toward 9k at the next CONDENSE"];
 const alerts=["agentic/spec.md ~20000 tokens (alert band 18k-30k): one line per entry, remove before adding"];
 const git=(root,...args)=>{const r=spawnSync("git",["-c","user.name=t","-c","user.email=t@localhost",...args],{cwd:root,encoding:"utf8"});assert.equal(r.status,0,r.stderr);return r.stdout;};
-for(const [edition,extensions] of [["codex",[]],["codex",["cloop:high","cheapgpt:cheap-100"]],["claude",["cheapgpt:cheap","cloop:town"]],["exp",["cloop:high","cheapgpt:cheap"]]])
+for(const [edition,extensions] of [["codex",[]],["codex",["cloop:high","cheapgpt:cheap-100"]],["claude",["cheapgpt:cheap","cloop:town"]],["fusion",["cloop:high","cheapgpt:cheap"]]])
 test(`${edition} hook with ${extensions.length?extensions.join("+"):"no extension"}: reminder, the active task's status line, the prompt recorded, compact recovery and fallback`,async t=>{
  const root=await fixture(t);await installBridgecode({project:root,packageRoot:PACKAGE_ROOT,edition,extensions});
  const script=path.join(root,EDITIONS[edition].hookPath);

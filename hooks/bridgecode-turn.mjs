@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Installed at <project>/.codex/hooks/ (codex) or <project>/.claude/hooks/ (claude, exp).
+// Installed at <project>/.codex/hooks/ (codex) or <project>/.claude/hooks/ (claude, fusion).
 // Every turn: the route reminder, the active task's status line from the engine (which also records the
 // user's prompt in the task's log, so the engine can witness the user's answers), the extension turn lines
 // and crossed budgets. After compaction under codex it also restores the policy.

@@ -32,7 +32,7 @@ const stepBody = `
 - Next: check the sum
 `;
 
-async function project(t, edition = "exp", extensions = []) {
+async function project(t, edition = "fusion", extensions = []) {
  const root = await fixture(t, "bc-stable-");
  const read = file => fs.readFileSync(path.join(root, file), "utf8");
  const write = (file, text) => fs.writeFileSync(path.join(root, file), text);
@@ -192,7 +192,7 @@ function ratchet(p, law) {
 for (const [label, edition, extensions] of [
  ["Codex root", "codex", ["cheapgpt-cheap"]],
  ["Claude root", "claude", ["cheapgpt-cheap"]],
- ["no recorded root", "exp", []]
+ ["no recorded root", "fusion", []]
 ]) {
  test(`G20.C4 draft, law and ratchet co-authors follow the roles record: ${label}`, async t => {
   const p = await project(t, edition, extensions);

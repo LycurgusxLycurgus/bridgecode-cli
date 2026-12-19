@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Bridgecode engine 4.6.6: the fundamental flow and loop. Shots over the open criteria, goal runs by recorded run recipes,
+// Bridgecode engine 4.6.7: the fundamental flow and loop. Shots over the open criteria, goal runs by recorded run recipes,
 // cheap checks guarding them, laws alone locked; enforces what code can compute and witnesses runs, verdicts, identities and the user's words.
 // Judgment stays with the agents; the user's decisions stay with the user.
 // Vendored from cLoop 1.2.0 (github.com/Lycvrgvs/cLoop, cloop.mjs at 585f9c7afe66d53f37c92a221562021883ae1066)
@@ -12,8 +12,8 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-export const VERSION = '4.6.6';
-const NATIVE = { codex: 'spawn_agent', claude: 'Agent tool', exp: 'Agent tool' };
+export const VERSION = '4.6.7';
+const NATIVE = { codex: 'spawn_agent', claude: 'Agent tool', fusion: 'Agent tool', exp: 'Agent tool' }; // exp: fusion's name in roles.json before 4.6.7
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const sha256 = (x) => crypto.createHash('sha256').update(x).digest('hex');
 const now = () => new Date().toISOString();
@@ -148,6 +148,32 @@ function listFiles(root) {
   return { source: 'walk', files };
 }
 const isCheckFile = (f) => matcher(TEST_PATTERNS)(f) || /(^|\/)(scripts?|checks?|tests?|e2e|spec)\//.test(f) || /\.(sh|bash|ps1|bat|cmd)$/.test(f); // a test or a script: what a law's check is made of
+// A check's own helper (an oracle the check file loads) is check code, not production: reached by a relative require/import from a
+// test or law check file, itself loading an assertion or test module, and loaded by no production file. The module under test
+// loads no assertion module, so it stays production; names are never matched.
+const JS_SOURCE = /\.(?:js|mjs|cjs|jsx|ts|mts|cts|tsx)$/i;
+const LOCAL_IMPORT = /(?:\brequire\s*\(\s*|\bimport\s*\(\s*|\bfrom\s+|^\s*import\s+)(['"])(\.{1,2}\/[^'"\n]+)\1/gm;
+const ASSERTION_IMPORT = /(?:\brequire\s*\(\s*|\bimport\s*\(\s*|\bfrom\s+|^\s*import\s+)(['"])(?:node:)?(?:assert(?:\/strict)?|test|chai|vitest|@jest\/globals|uvu\/assert|tap|ava)\1/m;
+function checkHelpers(seen) {
+  const imports = new Map(), importers = new Map();
+  for (const [p, f] of seen) {
+    if (!JS_SOURCE.test(p)) continue;
+    const out = [];
+    for (const m of f.text.matchAll(LOCAL_IMPORT)) {
+      const base = path.posix.normalize(path.posix.join(path.posix.dirname(p), m[2]));
+      const hit = [base, ...['.js', '.mjs', '.cjs', '.ts', '.mts', '.cts', '.jsx', '.tsx'].flatMap((e) => [base + e, base + '/index' + e])].find((c) => c !== p && seen.has(c));
+      if (hit) { out.push(hit); if (!importers.has(hit)) importers.set(hit, new Set()); importers.get(hit).add(p); }
+    }
+    imports.set(p, out);
+  }
+  const helpers = new Set(), isCheck = (p) => seen.get(p).test || helpers.has(p);
+  const queue = [...seen.keys()].filter((p) => seen.get(p).test);
+  while (queue.length) for (const h of imports.get(queue.shift()) ?? []) {
+    if (isCheck(h) || !ASSERTION_IMPORT.test(seen.get(h).text) || [...importers.get(h)].some((i) => !isCheck(i))) continue;
+    helpers.add(h); queue.push(h);
+  }
+  return helpers;
+}
 const nonBlank = (t) => t.split(/\r?\n/).filter((l) => l.trim()).length;
 export const approxTokens = (t) => Math.ceil((t ?? '').length / 4);
 export function countCriteria(rubricText) {
@@ -176,15 +202,17 @@ export function computeMetrics(root, checkFiles = metricContext(root).checks) {
   let config = {}; try { config = JSON.parse(readText(path.join(root, CONFIG_PATH)) ?? '{}'); } catch { config = {}; }
   const isTest = matcher(config.tests ?? TEST_PATTERNS), isExcluded = matcher([...EXCLUDE_PATTERNS, ...(config.exclude ?? [])]);
   const { source, files } = listFiles(root);
-  const production = { files: 0, loc: 0 }, tests = { files: 0, loc: 0 }, classified = { production: [], tests: [] };
+  const production = { files: 0, loc: 0 }, tests = { files: 0, loc: 0 }, classified = { production: [], tests: [] }, seen = new Map();
   for (const p of files.sort()) {
     const ext = /\.([^./]+)$/.exec(p)?.[1]?.toLowerCase();
     if (!ext || !SOURCE.has(ext) || isExcluded(p)) continue;
     let bytes; try { bytes = fs.readFileSync(path.join(root, p)); } catch { continue; }
     if (bytes.includes(0)) continue;
-    const test = isTest(p) || (config.tests == null && checkFiles.has(p)), bucket = test ? tests : production;
-    classified[test ? 'tests' : 'production'].push(p); bucket.files++; bucket.loc += nonBlank(bytes.toString('utf8'));
+    const text = bytes.toString('utf8');
+    seen.set(p, { text, loc: nonBlank(text), test: isTest(p) || (config.tests == null && checkFiles.has(p)) });
   }
+  if (config.tests == null) for (const p of checkHelpers(seen)) seen.get(p).test = true;
+  for (const [p, f] of seen) { const bucket = f.test ? tests : production; classified[f.test ? 'tests' : 'production'].push(p); bucket.files++; bucket.loc += f.loc; }
   const mem = (f) => { const t = readText(path.join(root, 'agentic', f + '.md')); return t === null ? null : approxTokens(withoutTokenLine(t)); };
   const ratio = production.loc ? tests.loc / production.loc : (tests.loc ? Infinity : 0), pct = Math.round(ratio * 100);
   const tokens = { rubric: mem('rubric'), spec: mem('spec'), architecture: mem('architecture') };
@@ -242,7 +270,47 @@ const ROLES_ALL = ['planner', 'reviewer', 'loop-breaker', 'explorer', 'builder-d
 const ROLE_CARD = { planner: 'planner', reviewer: 'judge', 'loop-breaker': 'breaker', explorer: 'explorer', 'builder-dynamic': 'dynamic', 'builder-mechanical': 'mechanical' };
 const METHOD_PATHS = ['.bridgecode/', '.codex/', '.claude/', 'bridgecode/', 'agentic/tasks/', 'temporary/', 'AGENTS.md', 'CLAUDE.md', 'README_HUMAN.txt'];
 const FLOW_VERSIONS = ['4.6.3-exp']; // task records this engine migrates
-const SAME_FORMAT = ['4.6.5']; // task records in this engine's format: migrate stamps the version and keeps the rest
+const SAME_FORMAT = ['4.6.5', '4.6.6']; // task records in this engine's format: migrate stamps the version and keeps the rest
+
+// ── Issue reports: a transferable method failure, reported only after the task is DONE or STOPPED and only with the
+// owner's consent to the exact bytes they previewed. Nothing leaves the project without the owner's own sink. ──
+export const ISSUE_SINK = '.bridgecode/report-sink.json';
+const LEAKS = [ // what the offline sink (Bridge-eval tools/issue-sink.mjs) refuses, so a report it would refuse is never previewed
+  ['absolute path', /(?:\b[A-Za-z]:[\\/](?:Users|home|Documents)|\/(?:Users|home)\/)[^\s'"`)]+/g],
+  ['email address', /\b[\w.+-]+@[\w-]+\.[\w.-]+\b/g],
+  ['credential', /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|sk-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16}|xox[abp]-[\w-]{10,})\b|-----BEGIN [A-Z ]*PRIVATE KEY-----/g],
+  ['secret assignment', /\b(?:password|passwd|secret|token|api[_-]?key)\s*[:=]\s*\S{6,}/gi],
+];
+const SYSTEM_PATH = /(?<![\w.~-])\/(?:tmp|var|private|opt|mnt|srv|root|[a-z])\/[^\s'"`)]+/g; // other absolute paths, MSYS (/c/...) included
+const localRoots = (root) => [...new Set([root, os.homedir(), os.tmpdir()].filter((p) => p && p.length > 3)
+  .flatMap((p) => { const slash = p.replaceAll('\\', '/'); return [p, slash, slash.replace(/^([A-Za-z]):/, (_, d) => '/' + d.toLowerCase())]; }))].sort((x, y) => y.length - x.length);
+export function leaks(text, root = process.cwd()) {
+  const found = [];
+  for (const [kind, re] of LEAKS) for (const m of text.matchAll(re)) found.push({ kind, at: m.index, sample: m[0].slice(0, 6) + '…' });
+  for (const r of localRoots(root)) { const at = text.indexOf(r); if (at >= 0) found.push({ kind: 'local path', at, sample: r.slice(0, 6) + '…' }); }
+  for (const m of text.matchAll(SYSTEM_PATH)) found.push({ kind: 'local path', at: m.index, sample: m[0].slice(0, 6) + '…' });
+  return found;
+}
+export function redact(text, max = 240, root = process.cwd()) {
+  let out = String(text ?? '');
+  for (const r of localRoots(root)) out = out.split(r).join('<project>');
+  for (const [kind, re] of LEAKS) out = out.replace(re, '<' + kind + '>');
+  out = out.replace(SYSTEM_PATH, '<path>').replace(/\s+/g, ' ').trim();
+  return out.length > max ? out.slice(0, max) + '…' : out;
+}
+const FINDING = {
+  transferable: 'true only for a Bridgecode method failure (the engine, its cards, the policy, the specialists or the hook) that would recur in another project; false for a product-only resolution',
+  judgment: 'why it transfers to other projects, or why it is product-only',
+  title: 'one line naming the method failure',
+  goal: 'what the method step was meant to achieve, stated without this project',
+  evidence: ['numbers of the listed events that show it, including at least one method debug record (where method, scope universal) made during the work'],
+  sequence: [{ action: 'what was done, in reproducible terms', expected: 'what the method should have done', observed: 'what it did' }],
+  cause: { supported: 'the earliest cause the cited events support', evidence: ['subset of evidence, including that method debug record'], uncertainty: 'what the record leaves open, or none' },
+  remedy: { change: 'the step, change or workaround that worked', proof: 'the observation showing it worked' },
+  condition: 'the general condition under which it recurs',
+  regression: { check: 'a check that tells the defect apart from its fix', before: 'its result with the defect', after: 'its result once fixed' },
+  attribution: { owner: 'what the owner discovered or decided', agents: 'what the root and its delegates did' },
+};
 
 // ── Structured verdicts: the one shape a reviewer returns; the engine checks the shape, judges read the content ──
 export const VERDICT_SCHEMA = {
@@ -878,7 +946,188 @@ function main(argv) {
     if (recs.length) { out.push('Debug records by WHERE:'); for (const w of [...Object.keys(WHERE), ...Object.keys(WHERE_OLD)]) { const r = recs.filter((x) => x.where === w); if (r.length) out.push(`- ${w}: ${r.length}`, ...r.map((x) => `  - shot ${x.shot ?? '-'} · ${x.symptom} → ${x.cause} (fixed ${x.fixed}; regression test ${x.test}; ${x.scope})`)); } }
     const uni = recs.filter((x) => x.scope === 'universal'); if (uni.length) out.push('Universal (for the method\'s issue log):', ...uni.map((x) => `- ${x.t} · ${x.where} · ${x.symptom} → ${x.cause}`));
     const ref = L.filter((l) => l.ev === 'refused'); if (ref.length) out.push('Refusals:', ...ref.map((r) => `- ${r.t} ${r.cmd}: ${r.msg}`));
+    const cand = citable(s.slug).filter((e) => e.kind === 'method');
+    if (cand.length) out.push(`Method issue candidates (method records, universal; once the task is DONE or STOPPED: ${CMD} issue draft --task ${s.slug}):`, ...cand.map((e) => `- #${e.n} ${e.line}`));
     return out.join('\n');
+  }
+
+  // ── Issue reports: only a transferable method failure, evidenced by a method debug record made during the work ──
+  const issueDir = (slug) => path.join(files(slug).dir, 'issue');
+  const isMethodRecord = (l) => l.ev === 'debug' && l.where === 'method' && l.scope === 'universal';
+  const filled = (v) => typeof v === 'string' && v.trim().length > 0;
+  function citable(slug) { // numbered by the task log's line, up to the close: what happened during the work, never the turns that ask for the report
+    const out = []; let closed = false;
+    (readText(files(slug).log) || '').split('\n').forEach((line, i) => {
+      if (closed || !line.trim()) return;
+      let l; try { l = JSON.parse(line); } catch { return; }
+      const put = (kind, txt) => out.push({ n: i + 1, kind, line: `${(l.t || '').slice(0, 19).replace('T', ' ')} ${txt}` });
+      if (l.ev === 'debug') put(isMethodRecord(l) ? 'method' : 'debug', `debug record (${l.where}, ${l.scope}; fixed ${l.fixed}, regression test ${l.test}): ${redact(l.symptom, 200)} → cause: ${redact(l.cause, 200)} · reproduce: ${redact(l.reproduce, 160)}`);
+      else if (l.ev === 'refused' || l.ev === 'error') put(l.ev, `the engine ${l.ev === 'refused' ? 'refused' : 'failed on'} \`${l.cmd}\`: ${redact(l.msg, 200)}`);
+      else if (l.ev === 'run' && l.exit !== undefined && (l.exit !== 0 || l.ok === false)) put('run', `${l.kind} run${l.goal ? ' ' + l.goal : ''} exited ${l.exit}`);
+      else if (l.ev === 'judge' && (l.notMet?.length || l.v === 'NOT_MET')) put('judge', `judged NOT_MET: ${(l.notMet?.length ? l.notMet : [l.id]).join(', ')}`);
+      else if (l.ev === 'revert') put('revert', `shot ${l.n} reverted: ${redact(l.why, 200)}`);
+      else if (l.ev === 'council-void' || l.ev === 'kit-abandon') put(l.ev, `${l.ev}: ${redact(l.why, 200)}`);
+      else if (l.ev === 'advance' && ['REDEFINE', 'STOPPED'].includes(l.to)) put('advance', `advanced to ${l.to}: ${redact(l.why, 200)}`);
+      else if (l.ev === 'prompt' && !HARNESS_PROMPT.test(l.text || '')) put('prompt', `owner turn: "${redact(l.text, 200)}"`);
+      if (l.ev === 'advance' && ['DONE', 'STOPPED'].includes(l.to)) closed = true;
+    });
+    return out;
+  }
+  function installedLine() { // the installation the report names; a local roles override is named, so a report never credits it to a public profile
+    let m = null; try { m = JSON.parse(readText(path.join(ROOT, '.bridgecode', 'installation.json')) || 'null'); } catch {}
+    if (!m) return 'installation unrecorded';
+    let r = null; try { r = JSON.parse(readText(path.join(HERE, 'roles.json')) || 'null'); } catch {}
+    const ex = (r?.extensions?.length ? r.extensions : m.extensions || []).map((e) => e.id + (e.source?.version ? ` (${e.source.package} ${e.source.version})` : '')).join(', ');
+    return `${m.edition === 'exp' ? 'fusion' : m.edition || 'codex'} edition, ${ex ? 'extensions ' + ex : 'no extensions'}${fs.existsSync(path.join(ROOT, '.bridgecode', 'roles.override.json')) ? ', a local roles.override.json' : ''}`;
+  }
+  function sinkConfig() { // the owner's own sink; without it nothing leaves the project
+    const p = path.join(ROOT, ISSUE_SINK); if (!fs.existsSync(p)) return null;
+    let c; try { c = JSON.parse(readText(p)); } catch (e) { die(`${ISSUE_SINK} is not valid JSON: ${e.message}`); }
+    const argv = (x) => Array.isArray(x) && x.length > 0 && x.every(filled);
+    if (!argv(c?.command)) die(`${ISSUE_SINK}: command must be a nonempty argument array; the report goes to its stdin`);
+    if (c.preview !== undefined && !argv(c.preview)) die(`${ISSUE_SINK}: preview must be an argument array`);
+    const i = c.command.indexOf('--consent'), consent = c.consent ?? (i >= 0 ? c.command[i + 1] : null);
+    if (consent && !path.resolve(ROOT, consent).startsWith(ROOT + path.sep)) die(`${ISSUE_SINK} may name only a consent path inside the project: ${consent}`);
+    return { command: c.command, preview: c.preview ?? null, consent };
+  }
+  const runSink = (argv, input, timeout) => { const r = spawnSync(argv[0] === 'node' ? process.execPath : argv[0], argv.slice(1), { cwd: ROOT, input, encoding: 'utf8', timeout, maxBuffer: 1 << 20 }); return { exit: r.status, stdout: r.stdout || '', stderr: r.stderr || '', error: r.error?.message }; };
+  function finishedTask() {
+    const t = opt('--task'), b = branch(), slug = t || (b.startsWith('bc/') && fs.existsSync(files(b.slice(3)).state) ? b.slice(3) : latestFinished(['DONE', 'STOPPED'])?.slug);
+    if (!slug || !fs.existsSync(files(slug).state)) die(`issue reports a finished task: --task <slug>${t ? ` (agentic/tasks/${t} does not exist)` : ''}`);
+    LIVE = slug; lockState(files(slug).state);
+    let s; try { LOADED = fs.readFileSync(files(slug).state, 'utf8'); s = JSON.parse(LOADED); } catch { die(`agentic/tasks/${slug}/state.json is unreadable: ${CMD} recover --task ${slug}`); }
+    if (s.version !== VERSION) die(`agentic/tasks/${slug} is a ${s.version} record: ${CMD} migrate --task ${slug}`);
+    if (!['DONE', 'STOPPED'].includes(s.state)) die(`report a method problem only once the task is resolved: ${slug} is in ${s.state}; accept or stop it first`);
+    return s;
+  }
+  function renderFinding(s, f, listed) {
+    const say = (v, name) => { if (!filled(v)) die(`the finding needs ${name} (the schema: ${CMD} issue draft --task ${s.slug})`); return v.trim(); };
+    const obj = (v, name) => { if (!v || typeof v !== 'object' || Array.isArray(v)) die(`the finding needs ${name} as an object`); return v; };
+    const byN = new Map(listed.map((e) => [e.n, e]));
+    const refs = (v, name) => {
+      if (!Array.isArray(v) || !v.length || !v.every(Number.isInteger)) die(`the finding needs ${name} as a nonempty array of event numbers`);
+      for (const n of v) if (!byN.has(n)) die(`${name} cites event ${n}, which is not a citable event of ${s.slug}: ${CMD} issue draft --task ${s.slug} lists them`);
+      return [...new Set(v)];
+    };
+    const evidence = refs(f.evidence, 'evidence'), cause = obj(f.cause, 'cause'), causeRefs = refs(cause.evidence, 'cause.evidence');
+    if (!causeRefs.every((n) => evidence.includes(n))) die('cause.evidence must be part of evidence');
+    if (!causeRefs.some((n) => byN.get(n).kind === 'method')) die('cause.evidence must cite a method debug record made during the work (marked [method record] by issue draft): a refusal, failed run or universal product bug alone does not show that the method failed');
+    if (!Array.isArray(f.sequence) || !f.sequence.length) die('the finding needs sequence as a nonempty array of {action, expected, observed}');
+    const steps = f.sequence.map((x, i) => [`${i + 1}. ${say(x?.action, `sequence[${i}].action`)}`, `   Expected: ${say(x.expected, `sequence[${i}].expected`)}`, `   Observed: ${say(x.observed, `sequence[${i}].observed`)}`].join('\n'));
+    const remedy = obj(f.remedy, 'remedy'), regression = obj(f.regression, 'regression'), who = obj(f.attribution, 'attribution');
+    return ['# ' + say(f.title, 'title'), '',
+      `Bridgecode ${VERSION}, ${installedLine()}; ${s.solution} task ${s.state === 'DONE' ? 'accepted by the owner' : 'stopped'}.`, '',
+      '## Goal', say(f.goal, 'goal'), '',
+      '## Steps to reproduce', ...steps, '',
+      '## Cause', `Supported by events ${causeRefs.map((n) => '#' + n).join(', ')}: ${say(cause.supported, 'cause.supported')}`, `Uncertain: ${say(cause.uncertainty, 'cause.uncertainty')}`, '',
+      '## Remedy and proof', say(remedy.change, 'remedy.change'), `Proof: ${say(remedy.proof, 'remedy.proof')}`, '',
+      '## General condition', say(f.condition, 'condition'), `Why it transfers: ${say(f.judgment, 'judgment')}`, '',
+      '## Regression check', say(regression.check, 'regression.check'), `With the defect: ${say(regression.before, 'regression.before')}`, `Once fixed: ${say(regression.after, 'regression.after')}`, '',
+      '## Who did what', `Owner: ${say(who.owner, 'attribution.owner')}`, `Agents: ${say(who.agents, 'attribution.agents')}`, '',
+      '## Engine record (task log events)', ...evidence.map((n) => `- #${n} ${byN.get(n).line}`), ''].join('\n');
+  }
+  const leakText = (found) => found.map((x) => `- ${x.kind}${x.by ? ' (by the sink)' : ''} at ${x.at}: ${x.sample}`).join('\n');
+  function issueDraft(s) {
+    reopenAfterDecline(s, 'draft');
+    const listed = citable(s.slug), dir = issueDir(s.slug), draftFile = path.join(dir, 'draft.md'), src = opt('--file');
+    const nothing = `Nothing substantiated to report: ${s.slug} holds no method debug record (debug record --where method --scope universal) made during the work. A product bug, even a universal one, is not a method issue, and a method failure noticed only now has no record to cite. Tell the owner there is nothing to report upstream; show no report preview.`;
+    if (!src) {
+      if (!listed.some((e) => e.kind === 'method')) return console.log(nothing);
+      return console.log([`Citable events of ${s.slug} (task log line numbers, up to the close):`, ...listed.map((e) => `#${e.n} ${e.kind === 'method' ? '[method record] ' : ''}${e.line}`), '', 'Finding (JSON):', JSON.stringify(FINDING, null, 2), '',
+        `Report only a transferable Bridgecode method failure: a defect in the engine, its cards, the policy, the specialists or the hook that would recur in another project. A product defect the task found and fixed is not reportable. Write the finding as JSON under temporary/${s.slug}/ and run ${CMD} issue draft --task ${s.slug} --file <it>. For a product-only resolution write {"transferable": false, "judgment": "why"}: nothing is drafted or previewed. State facts a maintainer can reproduce without this project: no absolute paths, emails, credentials, raw logs or transcripts.`].join('\n'));
+    }
+    let f; try { f = JSON.parse(readText(path.resolve(ROOT, src)) ?? ''); } catch (e) { die(`${src} is not readable JSON: ${e.message}`); }
+    if (!f || typeof f !== 'object' || typeof f.transferable !== 'boolean') die('the finding needs "transferable": true or false');
+    if (!filled(f.judgment)) die('the finding needs judgment: why it transfers, or why it is product-only');
+    fs.rmSync(draftFile, { force: true });
+    const keep = s.issue?.submitted ? { submitted: s.issue.submitted } : {};
+    if (!f.transferable) {
+      s.issue = { ...keep, status: 'product-only', judgment: redact(f.judgment, 400), t: now() }; save(s, { ev: 'issue', step: 'product-only' });
+      return console.log('Product-only resolution: no transferable method failure. Tell the owner there is nothing to report upstream; show no report preview.');
+    }
+    if (!listed.some((e) => e.kind === 'method')) die(nothing);
+    const body = renderFinding(s, f, listed), found = leaks(body, ROOT);
+    if (found.length) { process.exitCode = 1; return console.log(`The draft holds private details:\n${leakText(found)}\nRedact them in the finding (project-relative terms; no emails, credentials, raw logs or transcripts) and draft again.`); }
+    fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(draftFile, body);
+    s.issue = { ...keep, status: 'drafted', draftSha: sha256(body), t: now() }; save(s, { ev: 'issue', step: 'draft', draftSha: s.issue.draftSha });
+    console.log(`${body}\nDrafted ${rel(draftFile)}. Read it against the record; to change it, revise the finding and draft again. Then ${CMD} issue preview --task ${s.slug}.`);
+  }
+  function issuePreview(s) {
+    reopenAfterDecline(s, 'preview');
+    if (!s.issue?.draftSha || s.issue.status === 'product-only') die(s.issue?.status === 'product-only' ? 'product-only resolution: there is no method finding to preview; tell the owner nothing is reported' : `no method finding drafted: ${CMD} issue draft --task ${s.slug}, judge transfer, then issue draft --file <finding.json>`);
+    const body = readText(path.join(issueDir(s.slug), 'draft.md')) || '', sha = sha256(body);
+    if (sha !== s.issue.draftSha) die('the draft changed after issue draft: revise the finding and draft again');
+    if ((s.issue.submitted || []).includes(sha)) die('this exact report was already submitted: one consent sends once');
+    const found = leaks(body, ROOT), cfg = sinkConfig();
+    if (cfg?.preview) {
+      const r = runSink(cfg.preview, body, 30000);
+      if (r.error || r.exit !== 0) die(`the sink preview failed: ${redact(r.error || r.stderr || 'exit ' + r.exit, 300)}`);
+      let seen; try { seen = JSON.parse(r.stdout); } catch { die('the sink preview did not print JSON'); }
+      if (seen.sha256 !== sha) die(`the sink preview hashed different bytes (${seen.sha256} != ${sha})`);
+      for (const x of seen.leaks || []) found.push({ ...x, by: 'sink' });
+    }
+    if (found.length) { process.exitCode = 1; return console.log(`Not consentable: the report holds private details:\n${leakText(found)}\nRedact them in the finding, draft and preview again. Do not ask for consent on this text.`); }
+    const file = path.join(issueDir(s.slug), sha + '.md'); fs.writeFileSync(file, body);
+    s.issue = { ...(s.issue.submitted ? { submitted: s.issue.submitted } : {}), status: 'previewed', draftSha: s.issue.draftSha, sha256: sha, bytes: Buffer.byteLength(body), file: rel(file), previewT: now() };
+    save(s, { ev: 'issue', step: 'preview', sha256: sha, bytes: s.issue.bytes });
+    console.log([body, `sha256 ${sha} · ${s.issue.bytes} bytes · ${rel(file)}`, `sink: ${cfg ? `${ISSUE_SINK}: ${cfg.command.join(' ')}` : `none (${ISSUE_SINK} absent): nothing is sent; after consent the owner files this report themselves`}`,
+      `Next: show the owner this exact report and its sha256, and ask once whether to send it. Their next message decides: ${CMD} issue consent --task ${s.slug} --quote "<their reply, verbatim>", or issue decline with the same --quote. Never submit without consent.`].join('\n'));
+  }
+  function reopenAfterDecline(s, sub) { // a decline ends reporting: only a later owner turn that asks again, quoted whole, reopens it
+    const d = s.issue?.declined ?? (s.issue?.status === 'declined' && !s.issue.reopened ? { sha256: s.issue.decision?.sha256, replyT: s.issue.decision?.replyT ?? s.issue.decision?.at } : null);
+    if (!d) return;
+    const quote = opt('--request');
+    if (!filled(quote)) die(`the owner declined the report (${String(d.sha256).slice(0, 12)}): draft, preview and ask nothing again on your own. An earlier instruction, the decline itself or your reading of the situation is not a request. Only if the owner later asks again for a report: ${CMD} issue ${sub} --task ${s.slug} --request "<that turn, verbatim>"; their consent to send stays a separate answer after the new preview.`);
+    const last = logLines(s.slug).filter((l) => l.ev === 'prompt' && l.t > d.replyT && !HARNESS_PROMPT.test(l.text || '')).at(-1);
+    if (!last) die('no owner turn since the decline: the owner has not asked again, so nothing is drafted, previewed or asked');
+    const ws = (x) => String(x).replace(/\s+/g, ' ').trim();
+    if (last.requestDigest ? last.requestDigest !== sha256(ws(quote)) : ws(last.text) !== ws(quote)) die(`--request quotes the owner's latest turn since the decline, whole and verbatim.`);
+    const { declined, ...rest } = s.issue; s.issue = { ...rest, reopened: { by: 'owner', after: d.sha256, reply: quote, replyT: last.t, at: now() } };
+    save(s, { ev: 'issue', step: 'reopen', after: d.sha256, reply: quote.slice(0, 400) });
+  }
+  function ownerReply(s, sub) { // fresh: the owner's latest turn after the preview, quoted whole; bound to the previewed bytes
+    if (s.issue?.status !== 'previewed') die(`${sub} answers a preview: ${CMD} issue preview --task ${s.slug}, then ask the owner once`);
+    const quote = opt('--quote'); if (!filled(quote)) die(`issue ${sub} --quote "<the owner's reply after the preview, verbatim>"`);
+    const last = logLines(s.slug).filter((l) => l.ev === 'prompt' && l.t > s.issue.previewT && !HARNESS_PROMPT.test(l.text || '')).at(-1);
+    if (!last) die('no owner turn since the preview: show the report and its sha256, ask once, and quote their reply');
+    const ws = (x) => String(x).replace(/\s+/g, ' ').trim();
+    if (ws(last.text) !== ws(quote)) die(`quote the owner's latest turn since the preview, whole and verbatim. Recorded: ${JSON.stringify(String(last.text).slice(0, 400))}`);
+    const body = readText(path.resolve(ROOT, s.issue.file)); if (!body || sha256(body) !== s.issue.sha256) die('the previewed report changed after the preview: preview again and ask again');
+    return { approved: sub === 'consent', by: 'owner', sha256: s.issue.sha256, at: now(), reply: last.text, replyT: last.t, task: s.slug };
+  }
+  function issueSubmit(s) {
+    if (s.issue?.status !== 'consented') die(s.issue?.status === 'submitted' ? 'already submitted: one consent sends once' : `submit needs the owner's consent to the previewed report: ${CMD} issue preview, ask, then issue consent`);
+    const cfg = sinkConfig();
+    if (!cfg) die(`no report sink is configured (${ISSUE_SINK}), so nothing is sent: Bridgecode never contacts a tracker by itself. Give the owner ${s.issue.file} to file themselves.`);
+    const body = readText(path.resolve(ROOT, s.issue.file)) || '', sha = sha256(body);
+    if (sha !== s.issue.sha256 || s.issue.consent?.sha256 !== sha) die('the report changed after consent: preview again and ask again');
+    if ((s.issue.submitted || []).includes(sha)) die('this exact report was already submitted: one consent sends once');
+    if (leaks(body, ROOT).length) die('the report holds private details: redact, preview again and ask again');
+    if (cfg.consent) { let given = null; try { given = JSON.parse(readText(path.resolve(ROOT, cfg.consent))); } catch {} if (given?.sha256 !== sha || given.approved !== true) die(`the consent record at ${cfg.consent} does not cover this report: ask again`); }
+    const r = runSink(cfg.command, body, 60000), sink = { command: cfg.command, exit: r.exit, stdout: r.stdout.slice(0, 4000), stderr: r.stderr.slice(0, 4000), error: r.error };
+    if (!r.error && r.exit === 0) {
+      s.issue = { ...s.issue, status: 'submitted', submitted: [...(s.issue.submitted || []), sha], submittedT: now(), sink };
+      save(s, { ev: 'issue', step: 'submit', sha256: sha, exit: 0 }); return console.log(`submitted ${sha}: ${r.stdout.trim()}`);
+    }
+    s.issue = { ...s.issue, status: 'refused', refusedT: now(), sink }; save(s, { ev: 'issue', step: 'sink-refused', sha256: sha, exit: r.exit });
+    process.exitCode = 1; console.log(`The sink refused the report (exit ${r.exit}): ${redact(r.stdout || r.stderr || r.error || '', 600)}\nRedact what it names, draft and preview again, and ask the owner again: the earlier consent covers only the earlier bytes.`);
+  }
+  function issue() {
+    const s = finishedTask(), sub = a[0]?.startsWith('--') ? null : a.shift();
+    if (sub === 'draft') return issueDraft(s);
+    if (sub === 'preview') return issuePreview(s);
+    if (sub === 'consent') {
+      const record = ownerReply(s, 'consent'), cfg = sinkConfig(), out = [path.join(issueDir(s.slug), `consent-${record.sha256}.json`), ...(cfg?.consent ? [path.resolve(ROOT, cfg.consent)] : [])];
+      for (const p of out) { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, JSON.stringify(record, null, 1) + '\n'); }
+      s.issue = { ...s.issue, status: 'consented', consent: record, consentFiles: out.map(rel) }; save(s, { ev: 'issue', step: 'consent', sha256: record.sha256, reply: record.reply.slice(0, 400) });
+      return console.log(`consent recorded for ${record.sha256} (${out.map(rel).join(', ')}). ${cfg ? `${CMD} issue submit --task ${s.slug} sends exactly the previewed bytes once.` : `No sink is configured: give the owner ${s.issue.file} to file themselves; nothing is sent.`}`);
+    }
+    if (sub === 'decline') {
+      const record = ownerReply(s, 'decline'); s.issue = { ...s.issue, status: 'declined', decision: record, declined: { sha256: record.sha256, replyT: record.replyT } }; save(s, { ev: 'issue', step: 'decline', sha256: record.sha256, reply: record.reply.slice(0, 400) });
+      return console.log(`declined ${record.sha256}: nothing was sent and no consent was recorded. Reporting ends here: draft, preview and ask nothing more, even if an earlier instruction anticipated a second round. Only a later owner turn that asks again reopens it (issue draft|preview --request "<that turn, verbatim>").`);
+    }
+    if (sub === 'submit') return issueSubmit(s);
+    die('issue draft [--file <finding.json>] | preview (after a decline, either with --request "<the owner\'s later turn asking again>") | consent --quote "<owner reply>" | decline --quote "<owner reply>" | submit, each with [--task <slug>] of a DONE or STOPPED task');
   }
 
   // ── Commands ──
@@ -893,7 +1142,7 @@ function main(argv) {
       try { process.stdout.write(mergeSpecification(rubricText, legacy)); }
       catch (error) { die(error.message); }
     },
-    help() { console.log(`Bridgecode engine ${VERSION}. Commands: merge-spec (print combined rubric for review) · init <KNOWN_SOLUTION|UNKNOWN_SOLUTION> <slug> "<reason>" · migrate · status [--line] · stepback [--file f] · block "<text>" · solution KNOWN_SOLUTION|UNKNOWN_SOLUTION · draft "<reason>" [--reopen <IDs>] · recipe <G<n>|E2E> --cmd "<command>" [--cwd <dir>] [--artifacts "<paths>"] [--files <globs>] [--assert <IDs>] [--field "<ID>=<named field>"]… [--read "<command that reads the produced artifacts>" --read-files <globs>] "<why>" · law <ID|RT<n>> --check "<command>" --files <f,…> [--covers <globs>] · law <ID> --by-goal "<why its goal run settles it>" · baseline <ID> [--mutant "<what was broken>" --mutant-files <f,…> | --without <the fix's files: as at BEST, new ones absent, restored after>] · amend <ID> [--files <f,…>] "<reason>" · advance <STATE> [--why "<…>"] · shot · shot --reaim "<why the open criteria changed>" · run [--cwd <dir>] -- "<cheap checks; {changed} = product files changed since BEST>" · run --goal [<G,…>] · run --goal <G,…> --override "<why the change cannot affect them>" · run --kind suite [--rerun "<what>"] -- "<command>" · run --e2e · judge <ID> MET|NOT_MET "<evidence>" · ratchet [--partial] · revert "<why>" [--close] · kit <tool> "<reason>" · kit done <n> "<result>" · call <role> [--ids <IDs>] [--worktree] [--key k] [--narrow "<the contested point and the new evidence>"] · check --call <id> · judge --call <id> · gate waive-e2e|consolidate|condense "<…>" · question [--kind accept|stop|replan|other] "<text>" · answer --q <n> yes|no|yes-but|no-but --quote "<the user's words>" · report · recall <regex> · note|backlog|veto "<…>" · resolve <n> "<…>" · metrics · debug on|off|report · debug record --symptom … --reproduce … --cause … --where work|method|checks|surroundings|other --scope universal|local --fixed yes|no --test yes|no · card <name> · flow · fact "<the fact>" --why "<where it recurred>" · recover · turn (hook). A semi-open refusal names --override "<why>": it is recorded, counted in report and read by the gate's reviewer.`); },
+    help() { console.log(`Bridgecode engine ${VERSION}. Commands: merge-spec (print combined rubric for review) · init <KNOWN_SOLUTION|UNKNOWN_SOLUTION> <slug> "<reason>" · migrate · status [--line] · stepback [--file f] · block "<text>" · solution KNOWN_SOLUTION|UNKNOWN_SOLUTION · draft "<reason>" [--reopen <IDs>] · recipe <G<n>|E2E> --cmd "<command>" [--cwd <dir>] [--artifacts "<paths>"] [--files <globs>] [--assert <IDs>] [--field "<ID>=<named field>"]… [--read "<command that reads the produced artifacts>" --read-files <globs>] "<why>" · law <ID|RT<n>> --check "<command>" --files <f,…> [--covers <globs>] · law <ID> --by-goal "<why its goal run settles it>" · baseline <ID> [--mutant "<what was broken>" --mutant-files <f,…> | --without <the fix's files: as at BEST, new ones absent, restored after>] · amend <ID> [--files <f,…>] "<reason>" · advance <STATE> [--why "<…>"] · shot · shot --reaim "<why the open criteria changed>" · run [--cwd <dir>] -- "<cheap checks; {changed} = product files changed since BEST>" · run --goal [<G,…>] · run --goal <G,…> --override "<why the change cannot affect them>" · run --kind suite [--rerun "<what>"] -- "<command>" · run --e2e · judge <ID> MET|NOT_MET "<evidence>" · ratchet [--partial] · revert "<why>" [--close] · kit <tool> "<reason>" · kit done <n> "<result>" · call <role> [--ids <IDs>] [--worktree] [--key k] [--narrow "<the contested point and the new evidence>"] · check --call <id> · judge --call <id> · gate waive-e2e|consolidate|condense "<…>" · question [--kind accept|stop|replan|other] "<text>" · answer --q <n> yes|no|yes-but|no-but --quote "<the user's words>" · report · recall <regex> · note|backlog|veto "<…>" · resolve <n> "<…>" · metrics · debug on|off|report · debug record --symptom … --reproduce … --cause … --where work|method|checks|surroundings|other --scope universal|local --fixed yes|no --test yes|no · issue draft [--file <finding.json>] | preview | consent --quote "<owner reply>" | decline --quote "<owner reply>" | submit [--task <slug>] (after DONE or STOPPED: a transferable method failure, sent only with the owner's consent to the previewed bytes and only to ${ISSUE_SINK}; after a decline, draft or preview only with --request "<the owner's later turn asking again, verbatim>") · card <name> · flow · fact "<the fact>" --why "<where it recurred>" · recover · turn (hook). A semi-open refusal names --override "<why>": it is recorded, counted in report and read by the gate's reviewer.`); },
     flow() { console.log(card('flow')); },
     card() { let t = card(a[0] || 'stepback'); if (activeSlug()) t = t.replace(TEMPLATE.split('\n')[0], header(load())); console.log(t); },
     init() {
@@ -945,7 +1194,9 @@ function main(argv) {
       console.log(out.join('\n'));
     },
     stepback() {
-      const s = load(), f = opt('--file'); let t = f ? readText(path.resolve(ROOT, f)) : ''; if (!f) { try { t = fs.readFileSync(0, 'utf8'); } catch { t = ''; } }
+      const s = load(), f = opt('--file'), inProject = f && path.relative(ROOT, path.resolve(ROOT, f)).split(path.sep).join('/');
+      if (inProject && !inProject.startsWith('../') && !path.isAbsolute(inProject) && !/^(?:temporary|\.git)\//.test(inProject)) die(`${f} would sit among the product files and be committed by the ratchet: ${storage(s)}`);
+      let t = f ? readText(path.resolve(ROOT, f)) : ''; if (!f) { try { t = fs.readFileSync(0, 'utf8'); } catch { t = ''; } }
       if (!t || !t.trim()) die(`${storage(s)}. The template:\n${TEMPLATE}`);
       const fields = {}, miss = stepbackProblems(t, fields); if (miss.length) die(`the step back is incomplete: ${miss.join('; ')}. ${storage(s)}. The template:\n${TEMPLATE}`);
       const hp = headerProblem(s, t); if (hp) soft(s, hp + ". " + storage(s));
@@ -1193,8 +1444,8 @@ function main(argv) {
       const c = critOf(id); if (!c || !['MET', 'NOT_MET'].includes(v) || !evidence) die('judge <ID> MET|NOT_MET "<the named field read, what it shows, and the counterfeit it excludes>"');
       const r = s.recipes[c.goal];
       if (checked(s, c)) die(`${id} is settled by its law check, not by judgment`);
-      const waiting = Object.entries(s.calls).filter(([, x]) => x.kit && x.ids.includes(id) && !x.replacedBy && !x.abandoned && !x.attempts?.length).map(([k, x]) => `${k} (kit call ${x.kit})`);
-      if (waiting.length) die(`${id} awaits reviewer call ${waiting.join(', ')}, which has no checked reply: no verdict may rest on it. ${CMD} check --call <id> once its reply is saved; or retry with ${CMD} call reviewer, or ${CMD} kit abandon <n> "<what happened>", then judge from the goal run alone`);
+      const waiting = Object.entries(s.calls).filter(([k, x]) => x.kit && x.ids.includes(id) && !x.replacedBy && !x.abandoned && replyProblem(s, k)).map(([k, x]) => `${k} (kit call ${x.kit}), which ${replyProblem(s, k)}`);
+      if (waiting.length) die(`${id} awaits reviewer call ${waiting.join('; ')}: no verdict may rest on it. ${CMD} check --call <id> once its reply is saved; or retry with ${CMD} call reviewer, or ${CMD} kit abandon <n> "<what happened>", then judge from the goal run alone`);
       if (!r || !r.fields[id]) die(r && r.assert.includes(id) ? `${id} is settled by its recipe's assertion, not by judgment` : `${id} has no named field in ${c.goal}'s recipe: ${CMD} recipe ${c.goal} … --field "${id}=<the named field>" "<why>"${isLaw(c) ? ` (a law shown by its goal run instead of a check: ${CMD} law ${id} --by-goal "<why>")` : ''}`);
       const run = goalRun(s, c.goal); if (!run) die(`judge from a goal run valid for ${c.goal}'s current files: ${CMD} run --goal ${c.goal}`);
       s.shot.verdicts[id] = { v, evidence, run: run.log, t: now() }; save(s, { ev: 'judge', id, v, evidence, run: run.log }); console.log(`${id} ${v} recorded from ${run.log}. Next: ${nextAction(s)}`);
@@ -1246,14 +1497,14 @@ function main(argv) {
     kit() {
       const s = load();
       if (a[0] === 'abandon') { const n = +a[1], k = s.kit[n - 1], why = a.slice(2).join(' ').trim(); if (!k || !why) die('kit abandon <n> "<what happened>"'); if (k.done) die(`kit call ${n} is already closed`);
-        const open = Object.entries(s.calls).filter(([, c]) => c.kit === n && !c.replacedBy && !c.attempts?.length).map(([id, c]) => (c.abandoned = now(), id));
+        const open = Object.entries(s.calls).filter(([k, c]) => c.kit === n && !c.replacedBy && !c.abandoned && replyProblem(s, k)).map(([id, c]) => (c.abandoned = now(), id));
         k.done = { t: now(), abandoned: why }; save(s, { ev: 'kit-abandon', n, why, calls: open }); return console.log(`kit call ${n} abandoned${open.length ? `; call ${open.join(', ')} counts for nothing` : ''}; it settles nothing and its signals stay open. Routine independent review is the gate's.`); }
       if (a[0] === 'done') { const n = +a[1], k = s.kit[n - 1], res = a.slice(2).join(' ').trim(); if (!k || !res) die('kit done <n> "<result>"'); if (k.done) die(`kit call ${n} is already closed`);
         if (k.tool === 'reviewer') { // every reviewer launched for this kit call is its own call, with its own checked reply
           const mine = Object.entries(s.calls).filter(([, c]) => c.kit === n && !c.replacedBy && !c.abandoned), recover = `retry with ${CMD} call reviewer --ids <IDs> (it replaces the call), or close it honestly with ${CMD} kit abandon ${n} "<what happened>"`;
           if (!mine.length) die(`kit call ${n} (reviewer) has no reviewer call: ${CMD} call reviewer --ids <IDs>, launch one reviewer per call, ${CMD} check --call <id>, then kit done; or ${CMD} kit abandon ${n} "<why>"`);
-          const miss = mine.filter(([, c]) => { const f = c.attempts?.at(-1)?.file, t = f && readText(path.resolve(ROOT, f)); return !t || parseVerdicts(t, c.ids, null).incomplete.length; }).map(([id]) => id);
-          if (miss.length) die(`kit call ${n} (reviewer): call ${miss.join(', ')} has no checked reply meeting the contract, so nothing it would say is evidence. Each launched reviewer is its own call, with its reply saved as its own out.md and checked (${CMD} check --call <id>). A reply that never came: ${recover}`); }
+          const miss = mine.filter(([id]) => replyProblem(s, id)).map(([id]) => `${id} ${replyProblem(s, id)}`);
+          if (miss.length) die(`kit call ${n} (reviewer): call ${miss.join('; ')}: no checked reply meeting the contract, so nothing it would say is evidence. Each launched reviewer is its own call, with its reply saved as its own out.md and checked (${CMD} check --call <id>). A reply that never came: ${recover}`); }
         k.done = { t: now(), result: res }; s.kitHandled.push(...k.signals); for (const id of Object.keys(s.failCount)) if (k.signals.some((x) => x.startsWith('fail:' + id + '@'))) s.failCount[id] = 0; if (k.signals.some((x) => x.startsWith('nonew'))) s.noNew = 0; if (k.signals.some((x) => x.startsWith('regression'))) s.regressions = 0; for (const g of Object.keys(s.recipeChanges)) if (k.signals.some((x) => x.startsWith('recipe:' + g + '@'))) s.recipeChanges[g] = 0; save(s, { ev: 'kit-done', n, result: res }); return console.log(`kit call ${n} closed`); }
       const tool = a.shift(), why = text('the reason (the signal, or why the root calls it early)'); if (!KIT.includes(tool)) die('kit <' + KIT.join('|') + '> "<reason>"');
       const sig = signals(s).filter((x) => x.tool === tool).map((x) => x.key + (x.force ? '@f' : '@p'));
@@ -1413,8 +1664,9 @@ function main(argv) {
       const slug = activeSlug();
       if (slug) { const s = load(); const k = signals(s).filter((x) => x.tool === 'debug').map((x) => x.key + '@f'); s.kitHandled.push(...k); save(s, { ev: 'debug', shot: s.shot ? s.shot.n : null, ...f }); }
       else { fs.mkdirSync(path.join(ROOT, '.bridgecode'), { recursive: true }); fs.appendFileSync(path.join(ROOT, '.bridgecode', 'debug-records.jsonl'), JSON.stringify({ t: now(), ev: 'debug', ...f }) + '\n'); }
-      console.log(`debug record kept (${f.where}, ${f.scope}). ${WHERE[f.where]}.${f.scope === 'universal' ? ' Universal: it goes to the method\'s issue log (debug report lists it).' : ' Local: write the local rule where the project keeps its rules.'} Then rerun only what failed or what the fix touched.`);
+      console.log(`debug record kept (${f.where}, ${f.scope}). ${WHERE[f.where]}.${f.scope === 'universal' ? (f.where === 'method' ? ` Universal method failure: debug report lists it, and once the task is DONE or STOPPED it is the evidence an issue report cites (${CMD} issue draft); a report goes out only with the owner's consent.` : ' Universal: debug report lists it; a product or checks failure is not a method issue report.') :' Local: write the local rule where the project keeps its rules.'} Then rerun only what failed or what the fix touched.`);
     },
+    issue,
     fact() { // a surroundings fact that recurred (or a recurring override): kept in the project's config, shown in status and in every packet
       const why = opt('--why'), text = a.join(' ').trim(); if (!text || !why) die('fact "<the fact about the environment, platform or provider>" --why "<the failures or overrides where it recurred>"');
       const p = path.join(ROOT, CONFIG_PATH); let c = {}; try { c = JSON.parse(readText(p) || '{}'); } catch { die(`${CONFIG_PATH} is not valid JSON: repair it first`); }
@@ -1422,22 +1674,35 @@ function main(argv) {
       console.log(`project fact ${c.facts.length} kept in ${CONFIG_PATH}; status and every packet show it. One that holds across projects is an issue report for the method.`);
     },
     recover() { const slug = activeSlug(); if (!slug || !fs.existsSync(files(slug).state + '.prev')) die('recover --task <slug> (needs state.json.prev)'); const file = files(slug).state; withStateLock(file, () => publishState(file, fs.readFileSync(file + '.prev'))); console.log('state.json restored from the previous save'); },
-    turn() { // the hook: record the user's prompt in the active task's log, then print the status line
+    turn() { // the hook: record the user's prompt in the active task's log (and in a finished task whose report awaits the owner's reply or was declined), then print the status line
       let input = ''; try { input = fs.readFileSync(0, 'utf8'); } catch {}
-      const slug = activeSlug(); if (!slug) return;
-      const nonce = opt('--nonce');
-      if (input.trim() && !HARNESS_PROMPT.test(input)) fs.appendFileSync(files(slug).log, JSON.stringify({ t: now(), ev: 'prompt', digest: sha256(nonce ? nonce + input : input).slice(0, 16), text: input.slice(0, 20000) }) + '\n');
+      const slug = activeSlug(), nonce = opt('--nonce');
+      const awaiting = fs.existsSync(TASKS) ? fs.readdirSync(TASKS).filter((d) => { try { return d !== slug && ['previewed', 'declined'].includes(JSON.parse(readText(files(d).state) || '{}').issue?.status); } catch { return false; } }) : [];
+      const record = (d) => fs.appendFileSync(files(d).log, JSON.stringify(JSON.parse(readText(files(d).state)).issue?.status === 'declined' ? { t: now(), ev: 'prompt', requestDigest: sha256(input.replace(/\s+/g, ' ').trim()) } : { t: now(), ev: 'prompt', digest: sha256(nonce ? nonce + input : input).slice(0, 16), text: input.slice(0, 20000) }) + '\n');
+      if (input.trim() && !HARNESS_PROMPT.test(input)) for (const d of awaiting) try { record(d); } catch { /* A finished task's log must not block the turn. */ }
+      if (!slug) return;
+      if (input.trim() && !HARNESS_PROMPT.test(input)) record(slug);
       let s; try { s = JSON.parse(fs.readFileSync(files(slug).state, 'utf8')); } catch { return; }
       if (s.version !== VERSION || ['DONE', 'STOPPED'].includes(s.state)) return;
       console.log(statusLine(s));
     },
   };
+  function replyProblem(s, id) { // a reviewer call is evidence only through its reply: saved, checked, unchanged since that check, and meeting the contract
+    const c = s.calls[id], last = c.attempts?.at(-1); if (!last) return 'has no checked reply';
+    const out = readText(path.join(files(s.slug).tmp, 'runs', id, 'out.md'));
+    if (!out || sha256(out) !== last.digest) return `has no checked reply: its out.md ${out ? 'changed' : 'was removed'} after its last check (${CMD} check --call ${id} again)`;
+    const p = parseVerdicts(out, c.ids, null), sb = stepbackProblems(out);
+    if (p.incomplete.length) return `has no checked reply meeting the contract: ${p.incomplete.join('; ')}`;
+    if (sb.length && /is absent/.test(sb[0])) return `has no checked reply meeting the contract: step back: ${sb.join('; ')}`;
+    return null;
+  }
   function judgeCall() { // a reviewer's reply: the shape checked, the identity checked, the verdicts recorded
     const s = load(), id = opt('--call'), c = s.calls[id]; if (!c || c.role !== 'reviewer') die('judge --call <reviewer call id>');
     if (c.abandoned) die(`${id} was abandoned with its kit call: it counts for nothing; call reviewer again for a fresh reading`);
     const out = readText(path.join(files(s.slug).tmp, 'runs', id, 'out.md')) || '', p = parseVerdicts(out, c.ids, null);
     const sb = stepbackProblems(out), absent = sb.length && /is absent/.test(sb[0]); if (p.incomplete.length || absent) die('the reply fails the contract: ' + [...p.incomplete, ...(absent ? sb.map((x) => 'step back: ' + x) : [])].join('; ') + ': call again once with the assigned model');
     if (c.replacedBy) die(`${id} was replaced by call ${c.replacedBy}: judge that one`);
+    const unproven = c.kit && replyProblem(s, id); if (unproven) die(`reviewer call ${id} (kit call ${c.kit}) ${unproven}: no verdict may rest on it. ${CMD} check --call ${id} once its reply is saved; or retry with ${CMD} call reviewer, or ${CMD} kit abandon ${c.kit} "<what happened>"`);
     if (sb.length) console.log(`[bridgecode] ${id}'s step back is incomplete (${sb.join('; ')}); its verdicts are complete, and they decide`);
     if (!c.worktree && c.status && sha256(productChanged().join('\n') + treeDigest()) !== c.status) { const now = productChanged(), was = c.hashes || {}, moved = [...new Set([...now, ...Object.keys(was)])].filter((f) => was[f] !== (now.includes(f) ? hashFile(f) : undefined)); die(`the tree changed while read-only call ${id} ran${c.head && c.head !== head() ? ` (HEAD moved from ${c.head.slice(0, 7)})` : ''}${moved.length ? `: ${moved.slice(0, 12).join(', ')}` : ''}. Its reading may not match: call again; edit nothing while a read-only call is open`); }
     if (c.judged) die('Reviewer already judged: ' + id);

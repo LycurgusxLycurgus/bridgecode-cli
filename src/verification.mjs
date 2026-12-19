@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { assertHashMap, sha256, EDITIONS, LEGACY_HOOK_PATH, assertEdition, payloadMap, editionSource, RESERVED } from './manifest.mjs';
+import { assertHashMap, sha256, EDITIONS, LEGACY_HOOK_PATH, assertEdition, payloadMap, editionSource, RESERVED, canonicalEdition, editionDef, isFusion, EDITION_ALIASES } from './manifest.mjs';
 import { parseManagedAgents, buildManagedAgents, buildLegacyAgents, isRulesPopulated } from './repo-rules.mjs';
 import { parseBootstrap, buildBootstrap, buildLegacyBootstrap } from './instructions.mjs';
 import { parseHookConfig, hookEntries, entryHash, ownedEntries } from './hooks.mjs';
@@ -13,18 +13,21 @@ export function editionRelease({version,edition,extensions,text,hash,hookHash,ma
   const ext=resolveExtensions(edition,extensions,text);
   const files={};
   for(const [target,source]of Object.entries(map))files[target]=hash(source);
-  const {instruction,hookPath,hookConfig}=EDITIONS[edition];
+  const {instruction,hookPath,hookConfig}=editionDef(edition);
   return {legacy:false,schemaVersion:2,version,edition,instruction,hookPath,hookConfig,files,hookHash,ext,
     agents:text(editionSource(edition,instruction))};
 }
+// The current package knows each edition by its current name; a snapshot made before 4.6.7 knows fusion as exp.
 export async function releaseFor(context,version,{edition='codex',extensions=[]}={}) {
   assertEdition(edition);
-  if(version===context.packageJson.version)return editionRelease({version,edition,extensions,text:p=>context.texts[p],hash:p=>context.manifest.files[p],hookHash:context.manifest.hookHash});
+  if(version===context.packageJson.version){edition=canonicalEdition(edition);return editionRelease({version,edition,extensions,text:p=>context.texts[p],hash:p=>context.manifest.files[p],hookHash:context.manifest.hookHash});}
   if(!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version))throw new Error('Invalid installed version');
   const old=JSON.parse(await readFile(path.join(context.packageRoot,'legacy',version+'.json'),'utf8').catch(()=>{throw new Error('No trusted migration snapshot for '+version+'; use a release supporting that version');}));
   if(old.version!==version)throw new Error('Legacy version mismatch');
   if(old.format===3){
     const text=p=>{if(typeof old.files[p]!=='string')throw new Error('Snapshot '+version+' lacks '+p);return old.files[p];};
+    const known=[edition,canonicalEdition(edition),...Object.keys(EDITION_ALIASES).filter(a=>EDITION_ALIASES[a]===canonicalEdition(edition))].find(e=>old.payload?.[e]);
+    if(known)edition=known;
     const map=old.payload?.[edition];if(!map||typeof map!=='object')throw new Error('Snapshot '+version+' lacks the '+edition+' payload map');
     return editionRelease({version,edition,extensions,text,hash:p=>sha256(Buffer.from(text(p))),hookHash:old.hookHash,map});
   }
@@ -81,7 +84,7 @@ export async function verifyInstalled(context,metadata,read) {
     }
   }else if(metadata.schemaVersion===2 && metadata.hookEntries!==null)throw new Error('Unexpected hook metadata');
   if(!release.legacy){
-    const need=release.edition==='exp'&&release.ext.needsCodexExec;
+    const need=isFusion(release.edition)&&release.ext.needsCodexExec;
     if(Boolean(metadata.permission)!==need)throw new Error('Permission ownership does not match the active extensions');
     if(need&&!(config.permissions?.allow??[]).includes(CODEX_EXEC_PERMISSION))throw new Error('Managed permission missing: '+CODEX_EXEC_PERMISSION);
   }

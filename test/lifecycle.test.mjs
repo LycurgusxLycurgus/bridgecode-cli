@@ -67,7 +67,7 @@ test("uninstall restores a project that had its own instructions and hooks",asyn
  const root=await fixture(t),text="# Mine\r\nKeep π.\r\n",settings={model:"x",env:{A:"1"},hooks:{UserPromptSubmit:[{hooks:[{type:"command",command:"echo mine"}]}]},permissions:{allow:["Bash(npm test:*)"]}};
  await writeFile(path.join(root,"CLAUDE.md"),text);await mkdir(path.join(root,".claude"));await writeFile(path.join(root,".claude/settings.json"),JSON.stringify(settings));
  const before=await snapshot(root);
- await installBridgecode({...options(root),edition:"exp",extensions:["cloop:high"]});
+ await installBridgecode({...options(root),edition:"fusion",extensions:["cloop:high"]});
  const merged=JSON.parse(await read(root,".claude/settings.json"));
  assert.deepEqual([merged.model,merged.env,merged.hooks.UserPromptSubmit[0]],[settings.model,settings.env,settings.hooks.UserPromptSubmit[0]]);
  assert.deepEqual(merged.permissions.allow,["Bash(npm test:*)","Bash(codex exec:*)"]);assert.equal(merged.hooks.SessionStart[0].matcher,"compact");

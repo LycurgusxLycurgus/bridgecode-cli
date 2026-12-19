@@ -67,8 +67,8 @@ test("roles.json is outside the owned set: editing it never fails doctor, and un
  await uninstallBridgecode(options(root));
  assert.ok(!Object.keys(await snapshot(root)).some(p=>p.startsWith(".bridgecode/engine/")),"no engine file is left");
 });
-test("exp: the shared codex exec permission is removed only when Bridgecode added it and nothing needs it",async t=>{
- const root=await fixture(t);await installBridgecode({...options(root),edition:"exp",extensions:["cloop:town","cheapgpt:cheap"]});
+test("fusion: the shared codex exec permission is removed only when Bridgecode added it and nothing needs it",async t=>{
+ const root=await fixture(t);await installBridgecode({...options(root),edition:"fusion",extensions:["cloop:town","cheapgpt:cheap"]});
  const allow=async()=>JSON.parse(await read(root,".claude/settings.json")).permissions?.allow??[];
  assert.deepEqual(await allow(),[PERM]);
  await updateBridgecode({...options(root),extensions:["cloop:town"]});
@@ -78,7 +78,7 @@ test("exp: the shared codex exec permission is removed only when Bridgecode adde
  assert.equal((await inspectInstallation(options(root))).ok,true);
  const own=await fixture(t);await mkdir(path.join(own,".claude"));
  await writeFile(path.join(own,".claude/settings.json"),JSON.stringify({permissions:{allow:[PERM]}}));
- await installBridgecode({...options(own),edition:"exp",extensions:["cheapgpt:cheap-100"]});
+ await installBridgecode({...options(own),edition:"fusion",extensions:["cheapgpt:cheap-100"]});
  assert.equal(JSON.parse(await read(own,".bridgecode/installation.json")).permission.added,false,"found, not added");
  await uninstallBridgecode(options(own));
  assert.deepEqual(JSON.parse(await read(own,".claude/settings.json")),{permissions:{allow:[PERM]}},"a pre-existing permission survives uninstall");
@@ -116,7 +116,7 @@ for(const names of [["cheapgpt"],["cloop"],["cheapgpt","cloop"]])test(`standalon
 
  const done=await run(["install","--project",root,"--replace-standalones"]);
  assert.equal(done.code,0);
- assert.match(done.output,new RegExp(`^${names.map(n=>`Removed standalone ${n} \\((cheap-100|town)\\)\\.`).join(" ")} Choose the extension and re-run: bridgecode install --project .+ --edition codex\\|claude\\|exp --extension`));
+ assert.match(done.output,new RegExp(`^${names.map(n=>`Removed standalone ${n} \\((cheap-100|town)\\)\\.`).join(" ")} Choose the extension and re-run: bridgecode install --project .+ --edition codex\\|claude\\|fusion --extension`));
  const after=await snapshot(root),left=Object.assign({},...names.map(n=>LEFT[n]));
  // nothing else removed or changed: every path is either the standalone's (gone), an edited instruction/config (exact text), or untouched
  for(const [p,h] of Object.entries(before)){
@@ -135,8 +135,19 @@ for(const names of [["cheapgpt"],["cloop"],["cheapgpt","cloop"]])test(`standalon
  assert.equal(report.ok,true);assert.ok(!report.warnings.some(w=>w.startsWith("Two orchestrators")));
  await assert.rejects(installBridgecode({...options(root),replaceStandalones:true}),/No standalone cheapGPT or cLoop is installed here; run bridgecode install without --replace-standalones/);
 });
+test("standalone removal keeps the owner's report sink in the standalone's folder, and a folder holding only it is no standalone",async t=>{
+ const root=await standalone(t,["cloop"]),sink='{"command":["node","sink.mjs"]}\n';
+ await writeFile(path.join(root,".cloop/report-sink.json"),sink);
+ const plan=await run(["install","--project",root]);
+ assert.equal(plan.code,2);assert.match(plan.output,/- keep \.cloop\/report-sink\.json: the owner's report sink/);assert.doesNotMatch(plan.output,/remove the folder \.cloop\/ once empty/);
+ assert.equal((await run(["install","--project",root,"--replace-standalones"])).code,0);
+ assert.equal(await read(root,".cloop/report-sink.json"),sink);
+ const installed=await installBridgecode({...options(root),edition:"claude",extensions:["cloop:town"]});
+ assert.equal(installed.verified,true);assert.equal(await read(root,".cloop/report-sink.json"),sink);
+ assert.ok(!(await inspectInstallation(options(root))).warnings.some(w=>w.startsWith("Two orchestrators")));
+});
 test("standalone over an installed Bridgecode: update stops with the plan, doctor names --replace-standalones, and the codex permission Bridgecode records is kept",async t=>{
- const root=await fixture(t);await installBridgecode({...options(root),edition:"exp",extensions:["cloop:town"]});
+ const root=await fixture(t);await installBridgecode({...options(root),edition:"fusion",extensions:["cloop:town"]});
  assert.equal(JSON.parse(await read(root,".bridgecode/installation.json")).permission.added,true);
  cpSync(path.join(FIXTURES,"cloop/.cloop"),path.join(root,".cloop"),{recursive:true});
  const state=await snapshot(root),stopped=await updateBridgecode(options(root));

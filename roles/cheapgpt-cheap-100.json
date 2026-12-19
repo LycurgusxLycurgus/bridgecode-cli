@@ -3,14 +3,14 @@
   "profile": "cheap-100",
   "source": {
     "package": "cheapGPT",
-    "version": "1.11.0",
-    "commit": "7da89f660893a0aeb2622a3f407bc9f5087bde03",
+    "version": "1.11.1",
+    "commit": "9398f0185b5db5bc68c45248d1a9afb3be1de0aa",
     "file": "editions/<edition>/profiles/roles.json"
   },
   "editions": {
     "codex": {
       "root": "gpt-6.1-sol medium",
-      "turnLine": "CHEAPGPT cheap-100 (1.11.0): builders (dynamic gpt-6.1-terra max, mechanical gpt-6-luna max, via spawn_agent) build from briefs that quote the criterion, the settled decisions and the proof; open choices return to the root, who runs every real run through the engine.",
+      "turnLine": "CHEAPGPT cheap-100 (1.11.1): builders (dynamic gpt-6.1-terra max, mechanical gpt-6-luna max, via spawn_agent) build from briefs that quote the criterion, the settled decisions and the proof; open choices return to the root, who runs every real run through the engine.",
       "rows": [
         {
           "role": "builder-dynamic",
@@ -56,7 +56,7 @@
     },
     "claude": {
       "root": "Sonnet 5.5 medium",
-      "turnLine": "CHEAPGPT cheap-100 (1.11.0): builders (dynamic Sonnet 5.5 xhigh, mechanical Haiku 5.5 xhigh, via the Agent tool) build from briefs that quote the criterion, the settled decisions and the proof; open choices return to the root, who runs every real run through the engine.",
+      "turnLine": "CHEAPGPT cheap-100 (1.11.1): builders (dynamic Sonnet 5.5 xhigh, mechanical Haiku 5.5 xhigh, via the Agent tool) build from briefs that quote the criterion, the settled decisions and the proof; open choices return to the root, who runs every real run through the engine.",
       "rows": [
         {
           "role": "builder-dynamic",
@@ -100,9 +100,9 @@
         }
       ]
     },
-    "exp": {
+    "fusion": {
       "root": "Sonnet 5.5 medium",
-      "turnLine": "CHEAPGPT cheap-100 (1.11.0): builders (dynamic gpt-6.1-terra max, mechanical gpt-6-luna max, via codex exec) build from briefs that quote the criterion, the settled decisions and the proof; open choices return to the root, who runs every real run through the engine.",
+      "turnLine": "CHEAPGPT cheap-100 (1.11.1): builders (dynamic gpt-6.1-terra max, mechanical gpt-6-luna max, via codex exec) build from briefs that quote the criterion, the settled decisions and the proof; open choices return to the root, who runs every real run through the engine.",
       "rows": [
         {
           "role": "builder-dynamic",

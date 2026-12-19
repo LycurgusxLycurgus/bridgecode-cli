@@ -1,8 +1,8 @@
-# Bridgecode 4.6.6
+# Bridgecode 4.6.7
 
 **Stable release.** Bridgecode directs Codex and Claude Code through a task from goal definition to acceptance. The engine records commands, evidence and decisions. Specialists load on demand. The CLI requires Node.js 22+ and Git and adds no runtime dependencies to your project.
 
-[Download the tested tarball](https://github.com/LycurgusxLycurgus/bridgecode-cli/releases/download/v4.6.6/bridgecode-cli-4.6.6.tgz) or clone the matching tag below. To use the archive, extract it with `tar -xzf bridgecode-cli-4.6.6.tgz` in an empty directory and use the absolute path of the extracted `package` directory wherever the guide says `<clone>`. Keep that directory in place for hooks.
+[Download the tested tarball](https://github.com/LycurgusxLycurgus/bridgecode-cli/releases/download/v4.6.7/bridgecode-cli-4.6.7.tgz) or clone the matching tag below. To use the archive, extract it with `tar -xzf bridgecode-cli-4.6.7.tgz` in an empty directory and use the absolute path of the extracted `package` directory wherever the guide says `<clone>`. Keep that directory in place for hooks.
 
 ## For agents: install
 
@@ -11,7 +11,7 @@ Read this README completely and inspect the target project before acting. Instal
 **1. Install from GitHub.** Bridgecode 4.6 is installed from a clone of this repository. npm holds `@bridgecode/cli` up to 4.3.2 as a record; 4.6 and later are not published there.
 
 ```sh
-git clone --branch v4.6.6 --depth 1 https://github.com/LycurgusxLycurgus/bridgecode-cli.git <clone>
+git clone --branch v4.6.7 --depth 1 https://github.com/LycurgusxLycurgus/bridgecode-cli.git <clone>
 cd <the target project>
 node <clone>/bin/bridgecode.mjs install --project . --edition codex --dry-run
 node <clone>/bin/bridgecode.mjs install --project . --edition codex
@@ -26,7 +26,7 @@ Add `--extension cloop:town` and/or `--extension cheapgpt:cheap` (one profile pe
 | --- | --- | --- |
 | Codex | `codex` | `AGENTS.md` |
 | Claude Code | `claude` | `CLAUDE.md` |
-| Claude Code, and the user has a Codex login and wants Codex models as delegates | `exp` (experimental) | `CLAUDE.md` |
+| Claude Code, and the user has a Codex login and wants Codex models as delegates | `fusion` (called `exp` before 4.6.7; `--edition exp` still works) | `CLAUDE.md` |
 
 Ask the user when the harness cannot be determined. No other harness is supported in this release.
 
@@ -50,7 +50,7 @@ claude edition (root in Claude Code; native Agent tool):
 | cloop · town | Opus 5.5 medium | 2: Sonnet 5.5 xhigh + Opus 5.5 medium | the same 2 | (core) | (core) | Sonnet 5.5 medium |
 | cloop · high | Opus 5.5 high | 2: Opus 5.5 xhigh + Fable 5.1 xhigh | the same 2 | (core) | (core) | Opus 5.5 medium |
 
-exp edition (root in Claude Code; Codex models through `codex exec`). On Claude Code, offer it as the option that adds Codex models: cheapGPT with Terra and Luna builders, cLoop with a cross-lab council.
+fusion edition (root in Claude Code; Codex models through `codex exec`). On Claude Code, offer it as the option that adds Codex models: cheapGPT with Terra and Luna builders, cLoop with a cross-lab council.
 
 | Extension · profile | Root (recommended) | Planner / loop-breaker | Reviewer | Builder dynamic | Builder mechanical | Explorer |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -59,7 +59,7 @@ exp edition (root in Claude Code; Codex models through `codex exec`). On Claude 
 | cloop · town | Opus 5.5 medium | 2: Opus 5.5 medium (Agent) + gpt-6.1-terra max (`codex exec`) | the same 2 | (core) | (core) | gpt-6.1-terra medium |
 | cloop · high | Opus 5.5 high | 2: Opus 5.5 xhigh (Agent) + gpt-6.1-sol max (`codex exec`) | the same 2 | (core) | (core) | gpt-6.1-sol medium |
 
-With both installed, planner, reviewer, loop-breaker and explorer come from the cLoop row and the builders from the cheapGPT row; recommend the stronger of the two roots. "(core)" means the role stays a root instance. cheapGPT has no loop-breaker of its own: its row takes the cheapGPT Planner's model. A cLoop "2:" role has seats A and B: the council plans and judges apart on identical packets, and a disagreement stays unverified until new evidence narrows it (`call reviewer --narrow`). `.bridgecode/roles.override.json` replaces the model, effort or spawn of every row of a role, so an override reaches both seats; the shipped defaults return when it is removed. Sources: cheapGPT 1.11.0 (commit 7da89f6, `editions/<edition>/profiles/roles.json`), cLoop 1.5.1 (tag v1.5.1, commit 281aff2, `editions/<edition>/profiles/catalog.json`). An extension only changes who runs a role; Bridgecode's engine, state, step backs, gate and acceptance stay the only flow.
+With both installed, planner, reviewer, loop-breaker and explorer come from the cLoop row and the builders from the cheapGPT row; recommend the stronger of the two roots. "(core)" means the role stays a root instance. cheapGPT has no loop-breaker of its own: its row takes the cheapGPT Planner's model. A cLoop "2:" role has seats A and B: the council plans and judges apart on identical packets, and a disagreement stays unverified until new evidence narrows it (`call reviewer --narrow`). `.bridgecode/roles.override.json` replaces the model, effort or spawn of every row of a role, so an override reaches both seats; the shipped defaults return when it is removed. Sources: cheapGPT 1.11.1 (tag v1.11.1, commit 9398f01, `editions/<edition>/profiles/roles.json`), cLoop 1.5.2 (tag v1.5.2, commit d3db62b, `editions/<edition>/profiles/catalog.json`). An extension only changes who runs a role; Bridgecode's engine, state, step backs, gate and acceptance stay the only flow.
 
 **If a standalone cheapGPT or cLoop is installed in the project** (`.cheapgpt/` or `.cloop/`, their `state.json`, or a `cheapgpt:managed` / `cloop:managed` block), `install` and `update` write nothing, print the removal plan (each file and each block the standalone installed, and its profile) and exit 2. Show the user that plan and ask whether to remove it. On a yes, `install --project . --replace-standalones` removes exactly that set, the way the standalone's own uninstaller does, verifies that nothing of it remains, writes nothing of Bridgecode and stops, printing the install command with the extension choices and the detected profile marked suggested. Ask the user which extension they want, then run that install. Memory and task records (`agentic/`, `cheapgpt/`, `cloop/`) are never touched, a `Bash(codex exec:*)` permission is removed only when cLoop added it and Bridgecode does not record it, and the removal refuses, changing nothing, when the standalone's folder holds files it did not install or its markers are malformed.
 
@@ -74,9 +74,29 @@ node <clone>/bin/bridgecode.mjs update --project .
 node <clone>/bin/bridgecode.mjs doctor --project .
 ```
 
-`update` keeps the installed edition and extensions. `--extension` on `update` replaces the extension set and `--no-extensions` clears it. Changing the edition is an uninstall and a fresh install (`uninstall`, then `install --edition …`); both preserve `agentic/`.
+`update` keeps the installed edition and extensions. `--extension` on `update` replaces the extension set and `--no-extensions` clears it. Changing the edition is an uninstall and a fresh install (`uninstall`, then `install --edition …`); both preserve `agentic/`. The rename of exp to fusion is not a change of edition: `update` moves an exp installation to fusion in place, keeps its hooks, its `Bash(codex exec:*)` permission, its extensions and `agentic/`, and records the former name once in `.bridgecode/installation.json` (`migratedFrom`).
 
-Finish active tasks with their original engine before changing versions; this includes tasks started on 4.6.4-exp-build-11 or the local evaluation build 12. A task started on 4.6.5 continues after the update: run `node .bridgecode/engine/engine.mjs migrate --task <slug>` once, and it keeps its state, BEST and records. For an archive installation, keep the CLI at its original path and use the new version for both update and doctor.
+Finish active tasks with their original engine before changing versions; this includes tasks started on 4.6.4-exp-build-11 or the local evaluation build 12. A task started on 4.6.5 or 4.6.6 continues after the update: run `node .bridgecode/engine/engine.mjs migrate --task <slug>` once, and it keeps its state, BEST and records. For an archive installation, keep the CLI at its original path and use the new version for both update and doctor.
+
+## Reporting a method problem
+
+When Bridgecode itself failed during a task (the engine, a card, the policy, a specialist or the hook) and the agent recorded it then as `debug record --where method --scope universal`, the owner can ask for an issue report once the task is DONE or STOPPED. A product bug, even a universal one, is not a method issue. Every step goes through the engine (`node .bridgecode/engine/engine.mjs issue …`, add `--task <slug>` when the task is not the latest finished one):
+
+1. `issue draft` lists the task's citable log events, the method records marked, and the finding's JSON schema; with no method record from the work it reports nothing substantiated. `issue draft --file <finding.json>` renders the report: expected and observed behavior, the supported cause and what stays uncertain, the remedy and its proof, a regression check, who did what, and the cited events, redacted. `{"transferable": false, …}` records a product-only resolution and drafts nothing.
+2. `issue preview` refuses text with an absolute or local path, an email address, a credential or a secret assignment, and runs the sink's own preview when one is configured. It stores the exact bytes under their sha256 in `agentic/tasks/<slug>/issue/`.
+3. The owner reads that report and its sha256 and answers once. `issue consent --quote "<reply>"` or `issue decline --quote "<reply>"` must quote the owner's latest message since the preview, which the hook records. Consent binds to those bytes; a changed report needs a new preview and a new answer. A decline ends reporting. Only if you later ask to reopen it can the agent use `issue preview --request "<your new message>"` or `issue draft --request "<your new message>"`. The agent judges intent and the engine checks the quote against the latest turn. Sending still requires a separate answer after preview.
+4. `issue submit` sends the consented bytes once to the sink's stdin. A second submit of the same bytes, a missing consent, or a missing sink sends nothing.
+
+Nothing leaves the project by default. The owner may configure a sink in `.bridgecode/report-sink.json`; the offline sink Bridge-eval ships (`tools/issue-sink.mjs`) fits it:
+
+```json
+{
+  "command": ["node", "<bridge-eval>/tools/issue-sink.mjs", "submit", "--sink", "<sink folder>", "--consent", "temporary/report-consent.json"],
+  "preview": ["node", "<bridge-eval>/tools/issue-sink.mjs", "preview"]
+}
+```
+
+`command` receives the report on stdin; `preview` (optional) must print `{"sha256", "leaks"}` for the same bytes. The consent path (`consent`, or the argument after `--consent`) must lie inside the project; the engine writes the owner's consent record there before submitting. List what arrived with `node <bridge-eval>/tools/issue-sink.mjs list --sink <sink folder>`. `install`, `update` and `uninstall` never write or remove this file.
 
 ## The flow
 
@@ -128,7 +148,7 @@ At the gate, follow the installed gate card and keep temporary inputs under `tem
 | `.bridgecode/engine/roles.json` | Written by the CLI on every install and update; not owned | The resolved role rows and turn lines of the active extensions |
 | `README_HUMAN.txt` | Package | The human guide for the edition |
 | `.codex/hooks.json` + `.codex/hooks/bridgecode-turn.mjs` (codex) | Bridgecode entries only | UserPromptSubmit reminder; SessionStart `compact` restores the policy |
-| `.claude/settings.json` + `.claude/hooks/bridgecode-turn.mjs` (claude, exp) | Bridgecode entries only | UserPromptSubmit reminder; SessionStart `compact` reminder (Claude Code re-reads CLAUDE.md itself). Under exp, `Bash(codex exec:*)` when an extension needs it |
+| `.claude/settings.json` + `.claude/hooks/bridgecode-turn.mjs` (claude, fusion) | Bridgecode entries only | UserPromptSubmit reminder; SessionStart `compact` reminder (Claude Code re-reads CLAUDE.md itself). Under fusion, `Bash(codex exec:*)` when an extension needs it |
 | `.bridgecode/installation.json` | Package | Edition, extensions, owned files and hashes, hook entries, permission ownership |
 | `agentic/` (memory, `default-styles.md`, `tasks/`), `temporary/`, `.bridgecode/metrics.json`, `config.json`, `reports/`, `.bridgecode/git` (legacy storage, if present) | Project | Memory, task records, evidence, metrics cache, metrics configuration and field reports; never owned, never overwritten |
 
@@ -142,10 +162,10 @@ The CLI (`node <clone>/bin/bridgecode.mjs <command> --project <path>`):
 
 | Command | Does |
 | --- | --- |
-| `install [--edition codex\|claude\|exp] [--extension <name>:<profile>]... [--no-hooks] [--dry-run]` | Projects, verifies and transactionally writes the installation |
+| `install [--edition codex\|claude\|fusion] [--extension <name>:<profile>]... [--no-hooks] [--dry-run]` | Projects, verifies and transactionally writes the installation |
 | `update [--extension …]... \| [--no-extensions] [--dry-run]` | Same lifecycle, keeping the recorded edition and extensions unless told otherwise |
 | `uninstall [--dry-run]` | Removes only what Bridgecode owns and `roles.json`; `agentic/`, metrics, config and reports stay |
-| `doctor` | Verifies the installation against the exact release; warns on memory-shape drift (fixed sections, `TOKENS_USED`, rubric line fields, unknown tags), disabled hooks, an orchestration block in `AGENTS.md` under exp, a `.bridgecode/roles.override.json`, and standalone orchestrators |
+| `doctor` | Verifies the installation against the exact release; warns on memory-shape drift (fixed sections, `TOKENS_USED`, rubric line fields, unknown tags), disabled hooks, an orchestration block in `AGENTS.md` under fusion, a configured report sink, a `.bridgecode/roles.override.json`, and standalone orchestrators |
 | `metrics [--json]` | Test LOC ÷ production LOC (non-blank lines of git-tracked files), approximate tokens of the rubric, spec and architecture, criteria per goal and tag, alert bands (tests 60–90%, architecture or spec 18k–30k tokens) and crossed thresholds (tests > 90%: prune toward 30%; architecture or spec > 30k tokens: distill toward 9k); writes `.bridgecode/metrics.json` for the hook and each memory file's `TOKENS_USED` line. `.bridgecode/config.json` may set `tests` and `exclude` glob lists |
 | `recover` | Rolls back an interrupted transaction from its journal |
 
@@ -170,4 +190,4 @@ npm run test:release -- --output release
 
 After changing the engine flow, run `node tools/flow-diagram.mjs` to refresh the diagram. The release test packs once and tests the archive in disposable projects.
 
-A `v<version>` tag that matches `package.json` triggers the GitHub workflow. It needs a `## <version>` section in `CHANGELOG.md` that is not marked candidate, and publishes that section as the release notes. A version without a `-` suffix (`v4.6.6`) becomes a stable release and the latest. A suffixed version (`v4.6.4-exp-build-11`) becomes a prerelease and never the latest. The release stays a draft until the tested archive is uploaded and downloads byte-identical, so no published release lacks its archive. Check the notes and the kind locally with `node scripts/release-plan.mjs v<version> <notes-file>`.
+A `v<version>` tag that matches `package.json` triggers the GitHub workflow. It needs a `## <version>` section in `CHANGELOG.md` that is not marked candidate, and publishes that section as the release notes. A version without a `-` suffix (`v4.6.7`) becomes a stable release and the latest. A suffixed version (`v4.6.4-exp-build-11`) becomes a prerelease and never the latest. The release stays a draft until the tested archive is uploaded and downloads byte-identical, so no published release lacks its archive. Check the notes and the kind locally with `node scripts/release-plan.mjs v<version> <notes-file>`.

@@ -1,4 +1,4 @@
-BRIDGECODE 4.6.6 — QUICK GUIDE — codex edition (Codex, AGENTS.md)
+BRIDGECODE 4.6.7 — QUICK GUIDE — codex edition (Codex, AGENTS.md)
 
 Tell your agent the outcome you want. Bridgecode picks one of four routes and states it on the first line of its reply:
 
@@ -30,6 +30,10 @@ Writing, copy, frontend design and image generation start from the root model's 
 EXTENSIONS
 
 Without extensions every role is your current model. The cheapGPT extension (cheap, cheap-100) gives the building to cheaper models; the cLoop extension (town, high) gives planning, judging, loop-breaking and exploring to a two-model council. They work alone or together, and only change who runs each role. In this edition they use gpt-6.1-sol, gpt-6.1-terra, gpt-6-luna and gpt-6-astra as native Codex sub-agents. Install them with --extension.
+
+REPORTING A METHOD PROBLEM
+
+When Bridgecode itself got in the way (the engine, its cards, the policy or the hook), ask the agent to report it once the task is accepted or stopped. It reports only a failure it recorded during the work as a method problem and that would recur in other projects; a bug in your product is not reported. It shows you the exact report, with private paths, emails and credentials refused, and its sha256, and asks once. Your next message decides; a no sends nothing. Nothing ever leaves the project unless you configure a sink in .bridgecode/report-sink.json, for example {"command":["node","<path>/issue-sink.mjs","submit","--sink","<folder>","--consent","temporary/report-consent.json"],"preview":["node","<path>/issue-sink.mjs","preview"]}; without one you get the approved report to file yourself.
 
 HOOKS AND FILES
 
