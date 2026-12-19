@@ -213,7 +213,7 @@ const line = (p,match) => console.log(p,read(p).split(/\r?\n/).find(l=>l.toLower
 console.log("STEPBACK-TEXT:");
 for(const name of ["stepback","define","loop","redefine"]) line("engine/cards/"+name+".md","record the full step back");
 console.log(refusal.trim());
-const policies=["claude/CLAUDE","codex/AGENTS","exp/CLAUDE"].map(p=>"editions/"+p+".md");
+const policies=["claude/CLAUDE","codex/AGENTS","fusion/CLAUDE"].map(p=>"editions/"+p+".md");
 console.log("FINAL-LINES:");
 for(const p of policies) line(p,"Routed.");
 console.log("CONTINUE-TEXT:");

@@ -8,7 +8,7 @@ import { buildBootstrap } from "../src/instructions.mjs";
 import { hookEntries, entryHash } from "../src/hooks.mjs";
 export const PACKAGE_ROOT=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export { PAYLOAD_PATHS };
-export const EDITION_LIST=["codex","claude","exp"];
+export const EDITION_LIST=["codex","claude","fusion"];
 export async function fixture(t,prefix="bridgecode-test-"){
  const root=await realpath(await mkdtemp(path.join(os.tmpdir(),prefix)));
  t.after(()=>rm(root,{recursive:true,force:true}));return root;

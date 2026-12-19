@@ -3,6 +3,7 @@ import { writeFile, mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { computeMetrics, runMetrics } from "../src/metrics.mjs";
+import { computeMetrics as engineMetrics } from "../engine/engine.mjs";
 import { run } from "../src/cli.mjs";
 import { fixture, PACKAGE_ROOT } from "./helpers.mjs";
 
@@ -69,4 +70,23 @@ test("criteria counts per goal and tag come from the rubric; the cache matches t
  const {t:_,...cached}=JSON.parse(await readFile(path.join(root,".bridgecode/metrics.json"),"utf8"));assert.deepEqual(cached,result);
  assert.ok((await readFile(path.join(root,"agentic/rubric.md"),"utf8")).startsWith(`TOKENS_USED: ~${result.tokens.rubric}\n`),"metrics writes the token line");
  assert.deepEqual(JSON.parse((await run(["metrics","--project",root,"--json"])).output),result);
+});
+test("a law check's own oracle counts as tests; the module under test, an assert-using module production loads, and an oracle-named product file stay production",async t=>{
+ // Trial 03: the locked law's oracle.cjs requires ./oracle-independent.cjs, which metrics counted as production.
+ const root=await fixture(t,"bridgecode-metrics-oracle-");
+ const files={
+  "coverage.cjs":"const lib = require('./lib.cjs');\nrequire('./invariant.cjs');\nprocess.stdout.write(String(lib.size()));\n",
+  "lib.cjs":"module.exports = { size: () => 4 };\n",
+  "invariant.cjs":"const assert = require('node:assert');\nmodule.exports = (x) => assert.ok(x);\n",
+  "oracle-client.cjs":"module.exports = {};\n",
+  "oracle.cjs":"const assert = require('node:assert/strict');\nconst lib = require('./lib.cjs');\nrequire('./invariant.cjs');\nassert.equal(lib.size(), 4);\nrequire('./oracle-independent.cjs');\n",
+  "oracle-independent.cjs":"'use strict';\nconst assert = require('node:assert/strict');\nconst { spawnSync } = require('node:child_process');\nassert.equal(spawnSync(process.execPath, ['coverage.cjs']).status, 0);\n",
+ };
+ for(const [p,s]of Object.entries(files))await writeFile(path.join(root,p),s);
+ const {classified}=engineMetrics(root,new Set(["oracle.cjs"]));
+ assert.deepEqual(classified.tests,["oracle-independent.cjs","oracle.cjs"]);
+ assert.deepEqual(classified.production,["coverage.cjs","invariant.cjs","lib.cjs","oracle-client.cjs"]);
+ // Explicit test patterns are the whole answer: no closure is added to them.
+ await mkdir(path.join(root,".bridgecode"));await writeFile(path.join(root,".bridgecode/config.json"),JSON.stringify({tests:["oracle.cjs"]}));
+ assert.deepEqual(engineMetrics(root,new Set(["oracle.cjs"])).classified.tests,["oracle.cjs"]);
 });

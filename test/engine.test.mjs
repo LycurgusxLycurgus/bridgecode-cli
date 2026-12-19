@@ -421,19 +421,57 @@ test("delegates that judge or choose read the original request verbatim; a legac
  assert.doesNotMatch(read(ok("call","builder-mechanical","--ids","G1.C1")),/## Specification/); // the mechanical brief states its exact result
 });
 
-test("a 4.6.5 task record continues under this engine after migrate", t => {
+for (const version of ["4.6.5","4.6.6"]) test(`a ${version} task record continues under this engine after migrate`, t => {
  const {root, ok, refused, write, state, step}=repo(t);
  ok("init","KNOWN_SOLUTION","demo","old record");
  write("agentic/rubric.md",RUBRIC); step("define"); ok("draft","first draft");
- const file=path.join(root,"agentic/tasks/demo/state.json"),before=state();
- fs.writeFileSync(file,JSON.stringify({...before,version:"4.6.5"},null,1));
- refused(/4\.6\.5 record: .*migrate --task demo/,"status");
- assert.match(ok("migrate","--task","demo"),/migrated demo from 4\.6\.5: the record continues unchanged in DEFINE/);
+ const file=path.join(root,"agentic/tasks/demo/state.json"),before=state(),re=version.replaceAll(".","\\.");
+ fs.writeFileSync(file,JSON.stringify({...before,version},null,1));
+ refused(new RegExp(`${re} record: .*migrate --task demo`),"status");
+ assert.match(ok("migrate","--task","demo"),new RegExp(`migrated demo from ${re}: the record continues unchanged in DEFINE`));
  const after=state();
- assert.equal(after.version,before.version); assert.equal(after.migratedFrom,"4.6.5");
+ assert.equal(after.version,before.version); assert.equal(after.migratedFrom,version);
  for(const k of ["state","best","est","recipes","laws","drafted","questions"])assert.deepEqual(after[k],before[k],k);
- assert.ok(fs.existsSync(path.join(root,"agentic/tasks/demo/state-4.6.5.json")));
+ assert.ok(fs.existsSync(path.join(root,`agentic/tasks/demo/state-${version}.json`)));
  ok("status"); refused(/already/,"migrate","--task","demo");
+});
+
+test("a reviewer reply counts only while it meets the contract and is unchanged since its check: judge, judge --call and kit done alike", (t) => {
+ const r = repo(t), { ok, refused, step, write, state } = r;
+ ok("init", "KNOWN_SOLUTION", "demo", "fixture"); write("agentic/rubric.md", RUBRIC); step("define"); ok("draft", "first draft");
+ ok("recipe", "G1", "--cmd", "node g1.mjs", "--artifacts", "stdout", "--files", "add.mjs,g1.mjs", "--assert", "G1.C1", "--field", "G1.C2=the greeting line", "the goal script prints both");
+ ok("law", "G2.C1", "--check", "node law.mjs", "--files", "law.mjs"); ok("baseline", "G2.C1"); ok("advance", "LOOP");
+ step("shot 1"); ok("shot"); write("add.mjs", module("a + b", "Math.abs(x)")); ok("run", "--", "node --check add.mjs"); ok("run", "--goal");
+ const callId = (out) => /call (\w+) \(reviewer\)/.exec(out)[1], out = (id) => `temporary/demo/runs/${id}/out.md`;
+ const reply = (v) => STEP + "\n```json\n" + JSON.stringify({ verdicts: [{ id: "G1.C2", verdict: v, evidence: "hello friend", counterfeit: "an empty line", boundary: "greeting", case: "" }], fixes: [], rubric: [], ambiguities: [], optional: [] }) + "\n```\n";
+ ok("kit", "reviewer", "judgment-only greeting"); const a = callId(ok("call", "reviewer", "--ids", "G1.C2"));
+ // a checked reply that fails the contract supports nothing
+ write(out(a), STEP + "\nno verdict json\n"); assert.match(ok("check", "--call", a), /FAILS THE CONTRACT/);
+ refused(new RegExp(`awaits reviewer call ${a}.*meeting the contract`), "judge", "G1.C2", "MET", "the reviewer says so");
+ refused(/fails the contract/, "judge", "--call", a);
+ refused(new RegExp(`call ${a} has no checked reply meeting the contract`), "kit", "done", "1", "reviewed");
+ // a contract-meeting reply edited after its check supports nothing until checked again
+ write(out(a), reply("MET")); assert.match(ok("check", "--call", a), /REPLY \w+ OK/);
+ write(out(a), reply("MET").replace("hello friend", "hello stranger")); // still meets the contract, but not what was checked
+ refused(/changed after its last check/, "judge", "G1.C2", "MET", "the reviewer says so");
+ refused(/changed after its last check/, "judge", "--call", a);
+ refused(/changed after its last check/, "kit", "done", "1", "reviewed");
+ fs.rmSync(path.join(r.root, out(a)));
+ refused(/was removed after its last check/, "kit", "done", "1", "reviewed");
+ // an honest retry replaces the call; the fresh call needs its own checked reply
+ const b = callId(ok("call", "reviewer", "--ids", "G1.C2")); assert.equal(state().calls[a].replacedBy, b);
+ refused(new RegExp(`call ${b} has no checked reply`), "kit", "done", "1", "reviewed");
+ write(out(b), reply("MET")); ok("check", "--call", b);
+ assert.match(ok("judge", "--call", b), /MET G1\.C2/);
+ assert.match(ok("kit", "done", "1", "the reviewer found the greeting friendly"), /kit call 1 closed/);
+ // an honest abandon frees judgment from a call whose checked reply failed the contract
+ ok("kit", "reviewer", "a second reading"); const c = callId(ok("call", "reviewer", "--ids", "G1.C2", "--key", "C"));
+ write(out(c), STEP + "\nno verdict json\n"); ok("check", "--call", c);
+ refused(/awaits reviewer call/, "judge", "G1.C2", "MET", "the greeting line reads hello friend; excludes an empty line");
+ assert.match(ok("kit", "abandon", "2", "the reply broke the contract"), new RegExp(`call ${c} counts for nothing`));
+ assert.ok(state().calls[c].abandoned);
+ refused(/abandoned/, "judge", "--call", c);
+ ok("judge", "G1.C2", "MET", "the greeting line reads hello friend; excludes an empty line");
 });
 
 test("an early reviewer kit call closes only on a checked reply from every reviewer it launched, or honestly abandoned (trial 02)", (t) => {
@@ -465,4 +503,17 @@ test("an early reviewer kit call closes only on a checked reply from every revie
  refused(/has no checked reply/, "kit", "done", "2", "met");
  reply(c); ok("check", "--call", c); assert.match(ok("kit", "done", "2", "the reviewer found the greeting friendly"), /kit call 2 closed/);
  assert.match(ok("ratchet"), /PASS/);
+});
+
+test("a step back file among the product files is refused before the ratchet can commit it; a file under temporary/<slug>/ is accepted", (t) => {
+ // Trial 03: a root stepback.txt went into the first ratchet commit and had to be removed by the second.
+ const r = repo(t), { ok, refused, write } = r;
+ ok("init", "KNOWN_SOLUTION", "demo", "add and abs");
+ const h = ok("card", "stepback").split("\n").find((l) => l.startsWith("STEP BACK ·"));
+ const text = [h, ...STEP.split("\n").slice(1)].join("\n");
+ write("stepback.txt", text);
+ refused(/stepback\.txt would sit among the product files.*temporary\/demo\/stepback\.md/, "stepback", "--file", "stepback.txt");
+ refused(/would sit among the product files/, "stepback", "--file", "agentic/stepback.md");
+ write("temporary/demo/stepback.md", text);
+ assert.match(ok("stepback", "--file", "temporary/demo/stepback.md"), /step back recorded/);
 });

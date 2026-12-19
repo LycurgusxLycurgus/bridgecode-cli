@@ -139,14 +139,14 @@ test("unknown version and edited hook entry are diagnosed without writes",async 
 });
 test("released format-3 snapshots resolve every edition and pin their payload and hook bytes",async t=>{
  const {releaseFor}=await import("../src/verification.mjs"),context=await loadPackageContext(PACKAGE_ROOT);
- for(const version of ["4.6.0","4.6.4-exp-build-11","4.6.5"]){
+ for(const version of ["4.6.0","4.6.4-exp-build-11","4.6.5","4.6.6"]){
   const old=JSON.parse(await readFile(path.join(PACKAGE_ROOT,"legacy",version+".json"),"utf8"));
   assert.equal(old.version,version);assert.equal(old.format,3);assert.equal(sha256(old.hook),old.hookHash);
-  for(const edition of ["codex","claude","exp"]){
-   const release=await releaseFor(context,version,{edition});
+  for(const edition of ["codex","claude","exp","fusion"]){ // fusion is exp's current name: an older snapshot answers to both
+   const key=edition==="fusion"?"exp":edition,release=await releaseFor(context,version,{edition});
    assert.equal(release.version,version);assert.equal(release.hookHash,old.hookHash);
-   for(const [target,source]of Object.entries(old.payload[edition]))assert.equal(release.files[target],sha256(Buffer.from(old.files[source])),version+" "+edition+" "+target);
-   assert.equal(release.agents,old.files["editions/"+edition+"/"+release.instruction]);
+   for(const [target,source]of Object.entries(old.payload[key]))assert.equal(release.files[target],sha256(Buffer.from(old.files[source])),version+" "+edition+" "+target);
+   assert.equal(release.agents,old.files["editions/"+key+"/"+release.instruction]);
   }
  }
 });

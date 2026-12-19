@@ -3,14 +3,14 @@
   "profile": "high",
   "source": {
     "package": "cLoop",
-    "version": "1.5.1",
-    "commit": "281aff2c3e3e8d51a9c2ee1f42452cd154efa763",
+    "version": "1.5.2",
+    "commit": "d3db62b13fecac150779bf5e0f21b23dc6ba01b4",
     "file": "editions/<edition>/profiles/catalog.json (council, explorer, root)"
   },
   "editions": {
     "codex": {
       "root": "gpt-6.1-sol high",
-      "turnLine": "CLOOP high (1.5.1): the council (seat A gpt-6.1-sol max + seat B gpt-6-astra xhigh) plans and judges apart on identical packets; a disagreement stays UNVERIFIED until new evidence narrows it; explorers gpt-6.1-sol medium.",
+      "turnLine": "CLOOP high (1.5.2): the council (seat A gpt-6.1-sol max + seat B gpt-6-astra xhigh) plans and judges apart on identical packets; a disagreement stays UNVERIFIED until new evidence narrows it; explorers gpt-6.1-sol medium.",
       "rows": [
         {
           "role": "planner",
@@ -72,7 +72,7 @@
     },
     "claude": {
       "root": "Opus 5.5 high",
-      "turnLine": "CLOOP high (1.5.1): the council (seat A Opus 5.5 xhigh + seat B Fable 5.1 xhigh) plans and judges apart on identical packets; a disagreement stays UNVERIFIED until new evidence narrows it; explorers Opus 5.5 medium.",
+      "turnLine": "CLOOP high (1.5.2): the council (seat A Opus 5.5 xhigh + seat B Fable 5.1 xhigh) plans and judges apart on identical packets; a disagreement stays UNVERIFIED until new evidence narrows it; explorers Opus 5.5 medium.",
       "rows": [
         {
           "role": "planner",
@@ -132,9 +132,9 @@
         }
       ]
     },
-    "exp": {
+    "fusion": {
       "root": "Opus 5.5 high",
-      "turnLine": "CLOOP high (1.5.1): the council (seat A Opus 5.5 xhigh + seat B gpt-6.1-sol max) plans and judges apart on identical packets; a disagreement stays UNVERIFIED until new evidence narrows it; explorers gpt-6.1-sol medium.",
+      "turnLine": "CLOOP high (1.5.2): the council (seat A Opus 5.5 xhigh + seat B gpt-6.1-sol max) plans and judges apart on identical packets; a disagreement stays UNVERIFIED until new evidence narrows it; explorers gpt-6.1-sol medium.",
       "rows": [
         {
           "role": "planner",

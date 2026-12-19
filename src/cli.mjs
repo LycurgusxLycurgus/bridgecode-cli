@@ -8,7 +8,7 @@ import { runMetrics, formatMetrics } from "./metrics.mjs";
 const HELP = `Bridgecode CLI
 
 Usage:
-  bridgecode install   [--project <path>] [--edition codex|claude|exp] [--extension <name>:<profile>]... [--replace-standalones] [--dry-run]
+  bridgecode install   [--project <path>] [--edition codex|claude|fusion] [--extension <name>:<profile>]... [--replace-standalones] [--dry-run]
   bridgecode update    [--project <path>] [--extension <name>:<profile>]... | [--no-extensions] [--dry-run]
   bridgecode uninstall [--project <path>] [--dry-run]
   bridgecode doctor    [--project <path>]
@@ -16,8 +16,10 @@ Usage:
   bridgecode recover   [--project <path>]
 
 Options:
-  --edition codex|claude|exp   codex: AGENTS.md (default); claude: CLAUDE.md; exp: CLAUDE.md with Codex sub-agents.
-                               update keeps the installed edition; changing it is uninstall + install.
+  --edition codex|claude|fusion
+                               codex: AGENTS.md (default); claude: CLAUDE.md; fusion: CLAUDE.md with Codex sub-agents.
+                               exp is the former name of fusion and still installs it; update turns an exp
+                               installation into fusion in place. Changing the edition is uninstall + install.
   --extension <name>:<profile> cheapgpt:cheap, cheapgpt:cheap-100, cloop:town or cloop:high (repeatable,
                                one profile per extension). On update it replaces the installed set.
   --no-extensions              Remove every installed extension.

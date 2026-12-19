@@ -20,8 +20,13 @@ export const rolesSource = id => `roles/${id}.json`;
 export const EDITIONS = {
   codex: { instruction: "AGENTS.md", hookConfig: ".codex/hooks.json", hookPath: ".codex/hooks/bridgecode-turn.mjs" },
   claude: { instruction: "CLAUDE.md", hookConfig: ".claude/settings.json", hookPath: ".claude/hooks/bridgecode-turn.mjs" },
-  exp: { instruction: "CLAUDE.md", hookConfig: ".claude/settings.json", hookPath: ".claude/hooks/bridgecode-turn.mjs" },
+  fusion: { instruction: "CLAUDE.md", hookConfig: ".claude/settings.json", hookPath: ".claude/hooks/bridgecode-turn.mjs" },
 };
+// Former edition names: accepted on the command line and read from installations and snapshots made before 4.6.7.
+export const EDITION_ALIASES = { exp: "fusion" };
+export const canonicalEdition = edition => EDITION_ALIASES[edition] ?? edition;
+export const editionDef = edition => EDITIONS[canonicalEdition(edition)];
+export const isFusion = edition => canonicalEdition(edition) === "fusion";
 export const editionSource = (edition, file) => `editions/${edition}/${file}`;
 export const PAYLOAD_PATHS = [
   ...SPECIALISTS.map(n => `bridgecode/${n}.md`),
@@ -33,9 +38,11 @@ export const RESERVED = /^(?:\.git|\.agents|\.codex|\.claude|\.bridgecode|agenti
 export const sha256 = value => createHash("sha256").update(value).digest("hex");
 export const toPosixPath = value => value.split(path.sep).join("/");
 
+// Returns the edition's current name: exp (its name before 4.6.7) is fusion.
 export function assertEdition(edition) {
-  if (!Object.hasOwn(EDITIONS, edition)) throw new Error(`Invalid --edition value: ${edition} (use codex, claude or exp)`);
-  return edition;
+  const name = canonicalEdition(edition);
+  if (!Object.hasOwn(EDITIONS, name)) throw new Error(`Invalid --edition value: ${edition} (use codex, claude or fusion; exp is the former name of fusion)`);
+  return name;
 }
 // Install path -> package path for one edition; extensions change only roles.json, which is not owned.
 export function payloadMap(edition) {
