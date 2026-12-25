@@ -1,8 +1,8 @@
-# Bridgecode 4.6.7
+# Bridgecode 4.6.8
 
-**Stable release.** Bridgecode directs Codex and Claude Code through a task from goal definition to acceptance. The engine records commands, evidence and decisions. Specialists load on demand. The CLI requires Node.js 22+ and Git and adds no runtime dependencies to your project.
+**Stable release.** Bridgecode helps Codex and Claude Code reach an ambitious goal fast. The agent sets a goal you would be glad to receive, builds it, uses the real product to see it work, makes it lean and hands it over. A small engine keeps the facts and refuses only what is never negotiable. Specialists load on demand. The CLI requires Node.js 22+ and Git and adds no runtime dependencies to your project.
 
-[Download the tested tarball](https://github.com/LycurgusxLycurgus/bridgecode-cli/releases/download/v4.6.7/bridgecode-cli-4.6.7.tgz) or clone the matching tag below. To use the archive, extract it with `tar -xzf bridgecode-cli-4.6.7.tgz` in an empty directory and use the absolute path of the extracted `package` directory wherever the guide says `<clone>`. Keep that directory in place for hooks.
+[Download the tested tarball](https://github.com/LycurgusxLycurgus/bridgecode-cli/releases/download/v4.6.8/bridgecode-cli-4.6.8.tgz) or clone the matching tag below. To use the archive, extract it with `tar -xzf bridgecode-cli-4.6.8.tgz` in an empty directory and use the absolute path of the extracted `package` directory wherever the guide says `<clone>`. Keep that directory in place for hooks.
 
 ## For agents: install
 
@@ -11,7 +11,7 @@ Read this README completely and inspect the target project before acting. Instal
 **1. Install from GitHub.** Bridgecode 4.6 is installed from a clone of this repository. npm holds `@bridgecode/cli` up to 4.3.2 as a record; 4.6 and later are not published there.
 
 ```sh
-git clone --branch v4.6.7 --depth 1 https://github.com/LycurgusxLycurgus/bridgecode-cli.git <clone>
+git clone --branch v4.6.8 --depth 1 https://github.com/LycurgusxLycurgus/bridgecode-cli.git <clone>
 cd <the target project>
 node <clone>/bin/bridgecode.mjs install --project . --edition codex --dry-run
 node <clone>/bin/bridgecode.mjs install --project . --edition codex
@@ -76,11 +76,11 @@ node <clone>/bin/bridgecode.mjs doctor --project .
 
 `update` keeps the installed edition and extensions. `--extension` on `update` replaces the extension set and `--no-extensions` clears it. Changing the edition is an uninstall and a fresh install (`uninstall`, then `install --edition …`); both preserve `agentic/`. The rename of exp to fusion is not a change of edition: `update` moves an exp installation to fusion in place, keeps its hooks, its `Bash(codex exec:*)` permission, its extensions and `agentic/`, and records the former name once in `.bridgecode/installation.json` (`migratedFrom`).
 
-Finish active tasks with their original engine before changing versions; this includes tasks started on 4.6.4-exp-build-11 or the local evaluation build 12. A task started on 4.6.5 or 4.6.6 continues after the update: run `node .bridgecode/engine/engine.mjs migrate --task <slug>` once, and it keeps its state, BEST and records. For an archive installation, keep the CLI at its original path and use the new version for both update and doctor.
+Finish active tasks with their original engine before changing versions; this includes tasks started on 4.6.4-exp-build-11 or the local evaluation build 12. A task started on 4.6.5, 4.6.6 or 4.6.7 continues after the update: run `node .bridgecode/engine/engine.mjs migrate --task <slug>` once, and it keeps its state, BEST and records. For an archive installation, keep the CLI at its original path and use the new version for both update and doctor.
 
 ## Reporting a method problem
 
-When Bridgecode itself failed during a task (the engine, a card, the policy, a specialist or the hook) and the agent recorded it then as `debug record --where method --scope universal`, the owner can ask for an issue report once the task is DONE or STOPPED. A product bug, even a universal one, is not a method issue. Every step goes through the engine (`node .bridgecode/engine/engine.mjs issue …`, add `--task <slug>` when the task is not the latest finished one):
+When Bridgecode itself failed during a task (the engine, a card, the policy, a specialist or the hook) and a step back placed the failure there (`Where it sits: method · universal`), CONDENSE prepares an issue report, and the owner can also ask for one after the task is DONE or STOPPED. A product bug, even a universal one, is not a method issue. Every step goes through the engine (`node .bridgecode/engine/engine.mjs issue …`, add `--task <slug>` when the task is not the latest finished one):
 
 1. `issue draft` lists the task's citable log events, the method records marked, and the finding's JSON schema; with no method record from the work it reports nothing substantiated. `issue draft --file <finding.json>` renders the report: expected and observed behavior, the supported cause and what stays uncertain, the remedy and its proof, a regression check, who did what, and the cited events, redacted. `{"transferable": false, …}` records a product-only resolution and drafts nothing.
 2. `issue preview` refuses text with an absolute or local path, an email address, a credential or a secret assignment, and runs the sink's own preview when one is configured. It stores the exact bytes under their sha256 in `agentic/tasks/<slug>/issue/`.
@@ -100,55 +100,60 @@ Nothing leaves the project by default. The owner may configure a sink in `.bridg
 
 ## The flow
 
-ASSESS handles read-only requests. DIRECT handles a known solution that fits one shot with an existing recipe. For tracked work, choose KNOWN_SOLUTION or UNKNOWN_SOLUTION. Define a recipe for each goal and record how to check each law. Each shot targets open criteria, starting with CORE. The ratchet saves verified progress. Acceptance requires the user's decision.
+ASSESS answers when nothing changes. DIRECT makes a known change that fits one sitting. Both use the step back, the core cards, the specialists and the project's memory, without the engine. For work that needs a record, choose KNOWN_SOLUTION or UNKNOWN_SOLUTION. Each shot aims at everything still open, CORE first, and `ratchet` saves what was seen working. Acceptance is the user's decision.
 
 Run `node .bridgecode/engine/engine.mjs flow` to see this diagram.
 
 <!-- flow:start -->
 ```text
-THE FUNDAMENTAL FLOW
+THE FLOW
 
-    ROUTE  BRIDGECODE: <ASSESS|DIRECT|KNOWN_SOLUTION|UNKNOWN_SOLUTION> — <reason>
-      ├─ no change ──────────────────────────▶ ASSESS: step back, judge with evidence
-      ├─ KNOWN, one shot, recipe exists ─────▶ DIRECT: the loop once, no task record
-      └─ otherwise ─▶ DEFINE ─▶ LOOP (shot × N) ─▶ GATE ─▶ ACCEPT ─▶ DONE
-                        ▲         │  ▲              │        │
-                        │         │  └─ fix, gate ◀─┘        │ no → LOOP
-                        │         ▼     again (smaller)      │
-                        │       DEBUG (any failure; a user's report)
-                        └── REDEFINE (a conflict or a forced re-plan; the user decides) · STOPPED
+    ROUTE ─┬─ nothing changes ─────────▶ ASSESS: step back, judge with evidence
+           ├─ known and small ─────────▶ DIRECT: step back, change it, see it work
+           └─ otherwise ▶ DEFINE ▶ LOOP ▶ CONSOLIDATE ▶ CONDENSE ▶ ACCEPT ▶ DONE
+                            what   build   make it      keep what   the user
+                            to     it and  lean         helps the   decides
+                            reach  see it               next task
+                                   work
 
-THE FUNDAMENTAL LOOP: step back → build → cheap checks → goal run → ratchet
+THE LOOP, the same in LOOP, CONSOLIDATE and CONDENSE
 
-    STEP BACK (full) + ONE-BLOCK
-      shot (aimed at every open criterion, CORE first)
-      ─▶ build all or almost all in one sitting
-      ─▶ run: typecheck/lint → affected existing tests → the locked law checks
-      ─▶ run --goal: the recipes of the goals due; judge the named fields
-      ─▶ ratchet: commit what is MET, BEST moves (--partial keeps what is MET)
-      ─▶ a failure: STEP BACK (full) ─▶ the debug sub-loop ─▶ rerun only what failed or what the fix touched
+    step back ▶ shot ▶ build ▶ see it work ▶ decide what else it could break ▶ ratchet (BEST moves)
+        ▲                          │
+        └──── the debug loop ◀─────┘ a failure: symptom ▶ see it happen ▶ cause ▶ where it sits ▶ fix ▶ see it work
 
-Transitions: DEFINE→LOOP (rubric parses, a recipe per goal, laws locked) · LOOP→GATE (nothing required open) · GATE→LOOP (a failure, or a criterion reopened) · GATE→ACCEPT (the gate complete) · ACCEPT→DONE (the user's yes) · ACCEPT→LOOP · any→REDEFINE (--why) · REDEFINE→DEFINE|LOOP (the user's decision) · →STOPPED (the user's yes to stopping).
+WHAT EACH STEP NEEDS
+- DEFINE → LOOP: a step back, and goals and criteria in the rubric.
+- LOOP → CONSOLIDATE: nothing required is open.
+- CONSOLIDATE → CONDENSE: the lean version is saved, and the two closing decisions are taken.
+- CONDENSE → ACCEPT: nothing required is open, every finding is settled, and the memory is written.
+- ACCEPT → DONE: the user's yes. A no goes back to LOOP.
+- Back to DEFINE from anywhere, with --why: the goal or the plan was wrong. A change to what the user asked for is the user's decision.
+- STOPPED from anywhere: the user's yes to stopping.
 ```
 <!-- flow:end -->
 
-## Specification and gate
+## What to run, and when
 
-New projects put the user contract under `## Specification` before `## Goals` in `agentic/rubric.md`. Architecture stays separate. Changing the specification reopens established criteria. For a project with a legacy `agentic/spec.md`, run `node .bridgecode/engine/engine.mjs merge-spec` to print a proposed combined file for review. The command changes no files. Verify obligations and criterion IDs before adopting the proposal and retiring the old spec. Keep conflicting sources for reconciliation.
+There are two reasons to run something: it is new or changed and has not been seen working, or it is failing. The engine shows what changed, what already ran, what it cost and whether that result still holds. The agent decides what the change could break that the goal needs (everything, a part or nothing) and records the reason with `ratchet`. Repeating a passed run of a minute or more that still holds needs `run --again "<why>"`.
 
-At the gate, follow the installed gate card and keep temporary inputs under `temporary/gate-inputs/`. `run --shared-gate` runs the E2E, full-suite and locked-law obligations once, fresh, and only when the three commands are identical, the scope is complete and every locked ID has a positive result. Run independent checks separately when they establish different properties. In the 108-case controlled trial, the shared run launched 108 CLI processes instead of 324, 66.7% fewer. No overall time or cost saving is claimed.
+The whole product and a fresh reader are considered once, in CONSOLIDATE, after the work is lean. CONDENSE then keeps the few rules, memory and backlog that make the next task cheaper. Each rule names the task that taught it, and `recall <words>` searches every task's record.
+
+## The project's request
+
+The user's request is kept in their words under `## Specification`, before `## Goals`, in `agentic/rubric.md`. Architecture stays separate. For a project with a legacy `agentic/spec.md`, `node .bridgecode/engine/engine.mjs merge-spec` prints a combined file for review and changes nothing. Check obligations and criterion IDs before adopting it.
 
 ## What is installed
 
 | Path | Owner | Content |
 | --- | --- | --- |
 | `AGENTS.md` or `CLAUDE.md` | Package between managed markers | Edition policy and invocation instructions |
-| `bridgecode/*.md` | Package | Specialist guides and default practices |
+| `bridgecode/*.md` | Package | The map (`MAP.md`), the specialists and the default practices |
 | `.bridgecode/engine/` | Package | `engine.mjs` and task cards |
 | `.bridgecode/engine/roles.json` | Written by the CLI on every install and update; not owned | The resolved role rows and turn lines of the active extensions |
 | `README_HUMAN.txt` | Package | The human guide for the edition |
-| `.codex/hooks.json` + `.codex/hooks/bridgecode-turn.mjs` (codex) | Bridgecode entries only | UserPromptSubmit reminder; SessionStart `compact` restores the policy |
-| `.claude/settings.json` + `.claude/hooks/bridgecode-turn.mjs` (claude, fusion) | Bridgecode entries only | UserPromptSubmit reminder; SessionStart `compact` reminder (Claude Code re-reads CLAUDE.md itself). Under fusion, `Bash(codex exec:*)` when an extension needs it |
+| `.codex/hooks.json` + `.codex/hooks/bridgecode-turn.mjs` (codex) | Bridgecode entries only | UserPromptSubmit reminder; SessionStart brings the map when a session starts, and the policy, the map and the active task after compaction |
+| `.claude/settings.json` + `.claude/hooks/bridgecode-turn.mjs` (claude, fusion) | Bridgecode entries only | UserPromptSubmit reminder; SessionStart brings the map when a session starts, and the map and the active task after compaction (Claude Code re-reads CLAUDE.md itself). Under fusion, `Bash(codex exec:*)` when an extension needs it |
 | `.bridgecode/installation.json` | Package | Edition, extensions, owned files and hashes, hook entries, permission ownership |
 | `agentic/` (memory, `default-styles.md`, `tasks/`), `temporary/`, `.bridgecode/metrics.json`, `config.json`, `reports/`, `.bridgecode/git` (legacy storage, if present) | Project | Memory, task records, evidence, metrics cache, metrics configuration and field reports; never owned, never overwritten |
 
@@ -190,4 +195,4 @@ npm run test:release -- --output release
 
 After changing the engine flow, run `node tools/flow-diagram.mjs` to refresh the diagram. The release test packs once and tests the archive in disposable projects.
 
-A `v<version>` tag that matches `package.json` triggers the GitHub workflow. It needs a `## <version>` section in `CHANGELOG.md` that is not marked candidate, and publishes that section as the release notes. A version without a `-` suffix (`v4.6.7`) becomes a stable release and the latest. A suffixed version (`v4.6.4-exp-build-11`) becomes a prerelease and never the latest. The release stays a draft until the tested archive is uploaded and downloads byte-identical, so no published release lacks its archive. Check the notes and the kind locally with `node scripts/release-plan.mjs v<version> <notes-file>`.
+A `v<version>` tag that matches `package.json` triggers the GitHub workflow. It needs a `## <version>` section in `CHANGELOG.md` that is not marked candidate, and publishes that section as the release notes. A version without a `-` suffix (`v4.6.8`) becomes a stable release and the latest. A suffixed version (`v4.6.4-exp-build-11`) becomes a prerelease and never the latest. The release stays a draft until the tested archive is uploaded and downloads byte-identical, so no published release lacks its archive. Check the notes and the kind locally with `node scripts/release-plan.mjs v<version> <notes-file>`.

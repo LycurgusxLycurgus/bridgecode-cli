@@ -9,6 +9,7 @@ import { inspectInstallation } from "../src/doctor.mjs";
 import { fixture, PACKAGE_ROOT, read } from "./helpers.mjs";
 // The real upgrade: the 4.6.6 CLI, taken from its tag, installs the exp edition with both extensions and starts a
 // task with its own engine; this CLI updates it to fusion in place and the task continues after migrate.
+const VERSION = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, "package.json"), "utf8")).version;
 const PERM = "Bash(codex exec:*)";
 const json = (root, p) => JSON.parse(fs.readFileSync(path.join(root, p), "utf8"));
 
@@ -56,7 +57,7 @@ test("a real 4.6.6 exp installation with an active task updates to fusion in pla
   assert.match(done.output, /Edition renamed/);
 
   const after = json(root, ".bridgecode/installation.json");
-  assert.deepEqual([after.version, after.edition, after.migratedFrom], ["4.6.7", "fusion", { edition: "exp", version: "4.6.6" }]);
+  assert.deepEqual([after.version, after.edition, after.migratedFrom], [VERSION, "fusion", { edition: "exp", version: "4.6.6" }]);
   assert.deepEqual(after.extensions.map((e) => e.id), before.extensions.map((e) => e.id));
   assert.deepEqual([after.hooksEnabled, after.permission], [before.hooksEnabled, before.permission]);
   const now = json(root, ".claude/settings.json");
@@ -64,7 +65,7 @@ test("a real 4.6.6 exp installation with an active task updates to fusion in pla
   assert.deepEqual(Object.keys(now.hooks).sort(), Object.keys(settings.hooks).sort());
   const roles = json(root, ".bridgecode/engine/roles.json");
   assert.equal(roles.edition, "fusion");
-  assert.match(await read(root, "CLAUDE.md"), /version="4\.6\.7"[\s\S]*Edition: \*\*fusion\*\*/);
+  assert.match(await read(root, "CLAUDE.md"), /version="4\.6\.8"[\s\S]*Edition: \*\*fusion\*\*/);
   const doctor = await inspectInstallation({ project: root, packageRoot: PACKAGE_ROOT });
   assert.equal(doctor.ok, true, JSON.stringify(doctor.checks.filter((c) => !c.ok)));
   assert.equal(doctor.edition, "fusion");
@@ -75,9 +76,9 @@ test("a real 4.6.6 exp installation with an active task updates to fusion in pla
   assert.equal(status.status, 2); assert.match(status.stderr, /4\.6\.6 record: .*migrate --task demo/);
   const migrated = node([".bridgecode/engine/engine.mjs", "migrate", "--task", "demo"]);
   assert.equal(migrated.status, 0, migrated.stdout + migrated.stderr);
-  assert.match(migrated.stdout, /migrated demo from 4\.6\.6: the record continues unchanged in DEFINE/);
+  assert.match(migrated.stdout, /migrated demo from 4\.6\.6: DEFINE/);
   const continued = json(root, "agentic/tasks/demo/state.json");
-  assert.deepEqual([continued.version, continued.migratedFrom], ["4.6.7", "4.6.6"]);
+  assert.deepEqual([continued.version, continued.migratedFrom], [VERSION, "4.6.6"]);
   for (const k of ["state", "best", "base", "notes", "est", "questions", "startBranch"]) assert.deepEqual(continued[k], task[k], k);
   assert.deepEqual(json(root, "agentic/tasks/demo/state-4.6.6.json"), task);
   assert.equal(node([".bridgecode/engine/engine.mjs", "status"]).status, 0);
@@ -86,7 +87,7 @@ test("a real 4.6.6 exp installation with an active task updates to fusion in pla
   const hook = node([".claude/hooks/bridgecode-turn.mjs"], root, JSON.stringify({ hook_event_name: "UserPromptSubmit", cwd: root, prompt: "carry on" }));
   assert.equal(hook.status, 0, hook.stderr);
   const context = JSON.parse(hook.stdout).hookSpecificOutput.additionalContext;
-  assert.match(context, /^BRIDGECODE 4\.6\.7 \(fusion\) ACTIVE/); assert.match(context, /Active task: BRIDGECODE demo/);
+  assert.match(context, /^BRIDGECODE 4\.6\.8 \(fusion\) ACTIVE/); assert.match(context, /Active task: BRIDGECODE demo/);
   assert.match(fs.readFileSync(path.join(root, "agentic/tasks/demo/log.jsonl"), "utf8"), /"ev":"prompt"[^\n]*"text":"carry on"/);
 
   // A second update changes nothing and keeps the rename recorded once.

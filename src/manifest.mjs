@@ -9,7 +9,7 @@ export const SCHEMA_VERSION = 2;
 export const MANIFEST_SCHEMA = 3;
 export const LEGACY_HOOK_PATH = ".codex/hooks/bridgecode-turn.mjs";
 export const SPECIALISTS = ["bertram-gilfoyle", "tony-stark", "best-agent", "signal", "default-practices", "taste", "distillation", "monoprompting", "memory", "writing", "copywriting", "design", "imagegen"];
-export const CARDS = ["flow", "define", "loop", "stepback", "gate", "redefine", "accept", "done", "planner", "judge", "breaker", "explorer", "dynamic", "mechanical"];
+export const CARDS = ["flow", "define", "loop", "stepback", "consolidate", "condense", "accept", "done", "planner", "judge", "breaker", "explorer", "dynamic", "mechanical"];
 // Package path under engine/ -> installed under .bridgecode/engine/.
 export const ENGINE_FILES = ["engine.mjs", ...CARDS.map(c => `cards/${c}.md`)];
 export const ENGINE_DIR = ".bridgecode/engine";
@@ -29,6 +29,7 @@ export const editionDef = edition => EDITIONS[canonicalEdition(edition)];
 export const isFusion = edition => canonicalEdition(edition) === "fusion";
 export const editionSource = (edition, file) => `editions/${edition}/${file}`;
 export const PAYLOAD_PATHS = [
+  "bridgecode/MAP.md",
   ...SPECIALISTS.map(n => `bridgecode/${n}.md`),
   ...ENGINE_FILES.map(f => `engine/${f}`),
   ...EXTENSIONS.map(rolesSource),
@@ -47,6 +48,7 @@ export function assertEdition(edition) {
 // Install path -> package path for one edition; extensions change only roles.json, which is not owned.
 export function payloadMap(edition) {
   const map = {};
+  map["bridgecode/MAP.md"] = "bridgecode/MAP.md";
   for (const n of SPECIALISTS) map[`bridgecode/${n}.md`] = `bridgecode/${n}.md`;
   for (const f of ENGINE_FILES) map[`${ENGINE_DIR}/${f}`] = `engine/${f}`;
   map["README_HUMAN.txt"] = editionSource(edition, "README_HUMAN.txt");

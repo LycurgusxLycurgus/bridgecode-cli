@@ -1,5 +1,76 @@
 # Changelog
 
+## 4.6.8
+
+### Ask for something ambitious and see it working sooner
+
+You ask your agent for a page, a fix or a feature. It plans, tests, reviews and tests again, and you are still waiting to see the thing you asked for.
+
+Now it builds first. Your agent sets a goal you would be glad to receive, builds as much of it as it can in one go, and uses it the way you will. Then it corrects what it sees.
+
+**[Update to Bridgecode 4.6.8](https://github.com/LycurgusxLycurgus/bridgecode-cli/blob/v4.6.8/README.md#update-an-existing-installation)**
+
+### Start without a questionnaire
+
+Your agent now chooses the goals itself and shows them to you with the finished work. It stops to ask only when two readings of your request would lead to different products, or when a wrong choice would be serious or hard to undo.
+
+If you prefer to shape the goals together first, just say so.
+
+### Keep only the checks that earn their place
+
+A project can end up with more checks than product. Before handing over, your agent now makes the work lean. It removes the checks that don't protect what your goal depends on, and keeps the cheapest one that would notice a real failure.
+
+It also stops paying twice. If a slow run already showed something and nothing it depends on has changed, your agent needs a reason to repeat it.
+
+### Let your project remember why
+
+When a task teaches your project a rule, the rule now names the task it came from. Months later, your agent can look up what was tried, what happened and what you said, across every task in the project.
+
+### Before you update
+
+Update in place. Your rules, project memory and open tasks stay. For each open task, run `node .bridgecode/engine/engine.mjs migrate --task <slug>` once and continue where you left off.
+
+The final gate is gone. Where you used to see `GATE`, you will see `CONSOLIDATE` and `CONDENSE`: make it lean, then keep what was learned.
+
+### How much time does Bridgecode add now?
+
+We gave two models a real kind of problem: *"A customer says we charged them twice for order 1042. Find out what happened and make sure it cannot happen again."* Then we ran every fix against a fake payment account that answers late.
+
+| Time to a tested fix | No Bridgecode | Bridgecode 4.6.7 | Bridgecode 4.6.8 |
+|---|---|---|---|
+| Claude Sonnet 5.6 | 78 s | 93 s | **68 s** |
+| GPT-6.1 Terra | 91 s | 139 s | **100 s** |
+| Average | 85 s | 116 s | **84 s** |
+
+**28% less time than the previous version, and about the same as using no Bridgecode at all.**
+
+All six fixes found the cause and charged a new order only once, even with a late answer. What Bridgecode adds in that same time is a way of working made for projects that grow: it prefers making a failure impossible over testing for it, looks for what can be removed, and on larger tasks keeps the last version that worked and the reason behind each decision. We have not measured that part on a large project yet.
+
+It is also a much lighter Bridgecode:
+
+| Size | 4.6.7 | 4.6.8 | |
+|---|---|---|---|
+| Engine | 1,753 lines | 1,280 lines | **27% smaller** |
+| Main instructions your agent reads | 38,344 characters | 29,714 characters | **22% smaller** |
+| Bridgecode's own tests | 2,735 lines | 1,375 lines | **50% smaller** |
+
+Times are one run each, at medium effort. Repeating the request with 4.6.8 moved the time by up to 41 seconds, so read this as a direction. Longer work can still take more time than a model alone.
+
+### Changelog
+
+- New flow: define, build, make it lean, keep what was learned, hand it over. `GATE` and `REDEFINE` are gone.
+- The engine records what changed and what each run showed and cost. Your agent decides what to run.
+- Repeating a run of a minute or more that still holds now needs a reason.
+- The hand-over lists any promise that changed since the goals were first written.
+- Undoing work keeps a copy of what it removes, including edits you had before the task.
+- Your approval counts only as your whole reply. A "yes" inside a "no" no longer passes.
+- `recall` searches every task in the project, and rules name the task that taught them.
+- A map of Bridgecode reaches your agent when a session starts and after compaction.
+- When a task closes, the engine clears the temporary files it made.
+- Small changes use Bridgecode's principles and specialists without opening a task in the engine.
+- For pages, texts and images, your agent names the look it would give by habit and chooses one for your subject. A missing default style no longer stops the work.
+- A smaller engine, main instructions and test suite.
+
 ## 4.6.7
 
 ### Give a maintainer enough to fix the problem

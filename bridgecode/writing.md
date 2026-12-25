@@ -1,7 +1,7 @@
 ---
 name: harness-writing
 description: Govern harness writing through MAX_TASTE, writer-grounded stances selected against the root model's recorded writing default, clear explanation, content-led structure, sustained prose, and a maximum-signal, zero-noise constitution.
-version: 3.1
+version: 3.2
 ---
 
 # Harness Writing
@@ -102,8 +102,7 @@ END_NOISE-VETO
 This section is empty in the package because the default depends on the root model: the model that makes the final taste-bearing decisions, even when other models assist it. Read it from the `agentic/default-styles.md` entry for the root model and writing, and apply it as the governing package to veto, never as a recipe or as a ban on individual conventions that the brief independently justifies.
 
 - An entry with a distilled `DEFAULT_STYLE`: use it verbatim as this section.
-- An entry marked `uncalibrated`: before new discretionary direction, name, as concrete decisions rather than adjectives, the governing package you would otherwise reach for in writing, veto it as a package, and label it an unreliable self-report that a calibration should replace.
-- No entry: the default has not been filled. Do not invent one or present a predicted self-description as measured behavior; new discretionary direction waits for calibration, while exact corrections and work under an approved direction proceed without it.
+- No entry, or one marked `uncalibrated`: it never stops the work. Name, as concrete decisions rather than adjectives, the governing package you would reach for by habit in writing, veto it as a package and choose from the brief. It is a self-report that a calibration can replace; never present it as measured behavior.
 
 END_DEFAULT_STYLE
 

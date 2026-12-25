@@ -45,7 +45,7 @@ test("metrics on this repository: git listing; src, bin, hooks, scripts, engine 
 test("test volume crosses above 90% of production LOC; 60-90% is the alert band",async t=>{
  // 5 hand-counted test lines + 6 = 11 of 12 production lines (92%); + 5 = 10 of 12 (83%) alerts only; the bare fixture (42%) is quiet.
  const over=await computeMetrics(await polyglot(t,{"tests/test_more.py":"a = 1\nb = 2\nc = 3\nd = 4\ne = 5\nf = 6\n"}));
- assert.equal(over.result.ratio,0.917);assert.equal(over.result.crossed.length,1);assert.match(over.result.crossed[0],/^test volume 92% .*> 90%.*prune.*30%/);assert.deepEqual(over.result.alerts,[]);
+ assert.equal(over.result.ratio,0.917);assert.equal(over.result.crossed.length,1);assert.match(over.result.crossed[0],/^test volume 92% .*> 90%.*30%/);assert.deepEqual(over.result.alerts,[]);
  const under=await computeMetrics(await polyglot(t,{"tests/test_more.py":"a = 1\nb = 2\nc = 3\nd = 4\ne = 5\n"}));
  assert.equal(under.result.ratio,0.833);assert.deepEqual(under.result.crossed,[]);assert.equal(under.result.alerts.length,1);assert.match(under.result.alerts[0],/^test volume 83% .*alert band 60-90%/);
 });
@@ -53,7 +53,7 @@ for(const file of ["architecture","spec"])test(`${file} memory: quiet under 18k 
  const at=async tokens=>(await computeMetrics(await polyglot(t,{[`agentic/${file}.md`]:"x".repeat(tokens*4)}))).result;
  const quiet=await at(17999);assert.deepEqual([quiet.alerts,quiet.crossed],[[],[]]);
  for(const n of [18000,30000]){const r=await at(n);assert.equal(r.tokens[file],n);assert.deepEqual(r.crossed,[]);assert.match(r.alerts[0],new RegExp(`agentic/${file}.md ~${n} tokens .*alert band`));}
- const over=await at(30001);assert.deepEqual(over.alerts,[]);assert.match(over.crossed[0],new RegExp(`agentic/${file}.md ~30001 tokens .*distill toward 9k`));
+ const over=await at(30001);assert.deepEqual(over.alerts,[]);assert.match(over.crossed[0],new RegExp(`agentic/${file}.md ~30001 tokens .*distill it toward 9k`));
 });
 test("config overrides the test patterns and adds exclusions",async t=>{
  const root=await polyglot(t,{"checks/verify.go":"package checks\n\nfunc Verify() {}\n",".bridgecode/config.json":JSON.stringify({tests:["checks/**"],exclude:["lib/**"]})});

@@ -9,7 +9,6 @@ import { SPECIALISTS, EDITIONS, CARDS } from "../src/manifest.mjs";
 const text=p=>readFile(path.join(PACKAGE_ROOT,p),"utf8");
 const generalists=()=>Promise.all(EDITION_LIST.map(e=>text(`editions/${e}/${EDITIONS[e].instruction}`)));
 const specialists=async()=>Object.fromEntries(await Promise.all(SPECIALISTS.map(async n=>[n,await text(`bridgecode/${n}.md`)])));
-const OUTCOMES=["REGRESSION","PASS","ADVANCED","STALLED"];
 const section=(g,name)=>g.split(`\n## ${name}\n`)[1].split(`END_${name}`)[0];
 
 test("source and package payload are byte-identical",async t=>{
@@ -23,9 +22,9 @@ test("source and package payload are byte-identical",async t=>{
 test("the generalist's structure: front matter, purpose, FLOW, MECHANICS in order, LAWS L1-L10, NOISE_VETO V1-V18, SIGNALS, each closed",async()=>{
  for(const g of await generalists()){
   assert.match(g,/^---\nname: bridgecode\ndescription: .{40,}\nversion: [\w.-]+\n---\n\n# Bridgecode\n/);
-  assert.deepEqual([...g.matchAll(/^## (.+)$/gm)].map(m=>m[1]),["FLOW","MECHANICS","LAWS","NOISE_VETO","SIGNALS"]);
+  assert.deepEqual([...g.matchAll(/^## (.+)$/gm)].map(m=>m[1]),["APPLY THIS FIRST","FLOW","MECHANICS","LAWS","NOISE_VETO","SIGNALS"]);
   for(const s of ["FLOW","MECHANICS","LAWS","NOISE_VETO","SIGNALS"])assert.equal(g.split(`END_${s}`).length,2,s);
-  assert.deepEqual([...section(g,"MECHANICS").matchAll(/^### (.+)$/gm)].map(m=>m[1]),["The engine","INDEX","CORE CARDS","ROLES AND INVOCATION","MEMORY","DEFAULT STYLES","REPORTING"]);
+  assert.deepEqual([...section(g,"MECHANICS").matchAll(/^### (.+)$/gm)].map(m=>m[1]),["The engine","CORE CARDS","ROLES AND INVOCATION","MEMORY","DEFAULT STYLES","REPORTING"]);
   assert.deepEqual([...section(g,"LAWS").matchAll(/\*\*(L\d+) /g)].map(m=>m[1]),Array.from({length:10},(_,i)=>"L"+(i+1)));
   assert.deepEqual([...section(g,"NOISE_VETO").matchAll(/\*\*(V\d+)\*\*/g)].map(m=>m[1]),Array.from({length:18},(_,i)=>"V"+(i+1)));
  }
@@ -36,30 +35,24 @@ test("the three generalists are identical outside their edition line and delegat
  for(const g of all.slice(1))assert.equal(strip(g),strip(all[0]));
  EDITION_LIST.forEach((e,i)=>t.diagnostic(`${e} generalist: ${Buffer.byteLength(all[i])} bytes`));
 });
-test("every specialist and card the index names exists, and every one shipped is named",async()=>{
- for(const g of await generalists()){
-  const index=section(g,"MECHANICS").split("### INDEX")[1].split("### CORE CARDS")[0];
-  assert.deepEqual([...new Set([...index.split("Specialists (")[1].matchAll(/`([a-z-]+)\.md`/g)].map(m=>m[1]))].sort(),[...SPECIALISTS].sort());
-  const cards=[...new Set([...index.split("Cards (")[1].split("Specialists (")[0].split("`): ")[1].matchAll(/`([a-z-]+)`/g)].map(m=>m[1]))].filter(c=>c!=="call");
-  assert.deepEqual(cards.filter(c=>!CARDS.includes(c)),[],"named cards exist");
-  assert.deepEqual(CARDS.filter(c=>!cards.includes(c)),[],"every card is in the index");
-  assert.ok(g.includes("`bertram-gilfoyle.md` (anti-over-engineering)")&&g.includes("`tony-stark.md` (auto-llm-engineering)"));
- }
+test("the map names every specialist and card that ships, and nothing else; the generalist points to the map",async()=>{
+ const map=await text("bridgecode/MAP.md"),part=(a,b)=>map.split(`\n## ${a}`)[1].split(`\n## ${b}`)[0];
+ assert.deepEqual([...part("Specialists","Project memory").matchAll(/^\| `([a-z-]+)\.md`/gm)].map(m=>m[1]).sort(),[...SPECIALISTS].sort());
+ assert.deepEqual([...part("Cards","Seeing").matchAll(/`([a-z]+)`/g)].map(m=>m[1]).sort(),[...CARDS].sort());
+ for(const g of await generalists())assert.match(g,/bridgecode\/MAP\.md/);
 });
 test("the engine prints the flow its cards describe",()=>{
  const out=execFileSync(process.execPath,[path.join(PACKAGE_ROOT,"engine/engine.mjs"),"flow"],{cwd:PACKAGE_ROOT,encoding:"utf8"});
- for(const st of ["DEFINE","LOOP","GATE","ACCEPT","DONE","REDEFINE","STOPPED"])assert.match(out,new RegExp(st),st);
+ for(const st of ["DEFINE","LOOP","CONSOLIDATE","CONDENSE","ACCEPT","DONE","STOPPED"])assert.match(out,new RegExp(st),st);
 });
-test("one outcome vocabulary across generalists, cards and the engine; no retired verdict set or mechanism anywhere",async()=>{
+test("no retired verdict set or mechanism anywhere",async()=>{
  const cardTexts=await Promise.all(CARDS.map(c=>text(`engine/cards/${c}.md`)));
- for(const g of await generalists())for(const o of OUTCOMES)assert.match(g,new RegExp(`\\b${o}\\b`),o);
- const engine=await text("engine/engine.mjs");
- for(const o of OUTCOMES)assert.match(engine,new RegExp(`\\b${o}\\b`),`engine: ${o}`);
  const payload=[...await Promise.all(PAYLOAD_PATHS.filter(p=>!p.endsWith(".mjs")).map(text)),await text("hooks/bridgecode-turn.mjs")];
  for(const s of [...payload,...cardTexts]){
   assert.doesNotMatch(s,/\b(FIX_NO_PLAN_CHANGES|UNRESOLVED|REPLAN|BLOCKED)\b/);
   assert.doesNotMatch(s,/pre-release gate|release gate|two gates/i);
   assert.doesNotMatch(s,/FIT\s*\/\s*REVISE|REVISE\s*\/\s*STOP|PASS\s*\/\s*FIX/);
+  assert.doesNotMatch(s,/\bGATE\b|\bREDEFINE\b|--shared-gate|run recipe|counterfeit/);
   assert.doesNotMatch(s,/loop-mechanics|G0 Method|PREFLIGHT|CavePrompt|ACTIVE_EXTENSIONS|agentic\/analysis\.md/);
  }
 });
