@@ -7,7 +7,7 @@ import { installBridgecode } from "../src/install.mjs";
 import { EDITIONS } from "../src/manifest.mjs";
 import { fixture, PACKAGE_ROOT } from "./helpers.mjs";
 
-const crossed=["test volume 95% of production LOC (> 90%): run the prune pass toward 30% at the next GATE consolidation","agentic/architecture.md ~31000 tokens (> 30k): distill toward 9k at the next CONDENSE"];
+const crossed=["test volume 95% of production LOC (> 90%): keep the checks that protect the goal","agentic/architecture.md ~31000 tokens (> 30k): distill it toward 9k at CONDENSE"];
 const alerts=["agentic/spec.md ~20000 tokens (alert band 18k-30k): one line per entry, remove before adding"];
 const git=(root,...args)=>{const r=spawnSync("git",["-c","user.name=t","-c","user.email=t@localhost",...args],{cwd:root,encoding:"utf8"});assert.equal(r.status,0,r.stderr);return r.stdout;};
 for(const [edition,extensions] of [["codex",[]],["codex",["cloop:high","cheapgpt:cheap-100"]],["claude",["cheapgpt:cheap","cloop:town"]],["fusion",["cloop:high","cheapgpt:cheap"]]])
@@ -24,7 +24,7 @@ test(`${edition} hook with ${extensions.length?extensions.join("+"):"no extensio
  const heart=run({hook_event_name:"UserPromptSubmit",prompt:"yes, keep the CSV format",permission_mode:"acceptEdits"}).hookSpecificOutput;
  assert.equal(heart.hookEventName,"UserPromptSubmit");
  assert.ok(heart.additionalContext.length<=2000,`${heart.additionalContext.length} characters`);
- for(const anchor of ["BRIDGECODE: <ASSESS|DIRECT|KNOWN_SOLUTION|UNKNOWN_SOLUTION>","node .bridgecode/engine/engine.mjs","never route around it","never edit agentic/tasks/ by hand","step back"])assert.ok(heart.additionalContext.includes(anchor),anchor);
+ for(const anchor of ["BRIDGECODE: <ASSESS|DIRECT|KNOWN_SOLUTION|UNKNOWN_SOLUTION>","node .bridgecode/engine/engine.mjs","never edit agentic/tasks/ by hand","step back"])assert.ok(heart.additionalContext.includes(anchor),anchor);
  const {version}=JSON.parse(await readFile(path.join(PACKAGE_ROOT,"package.json"),"utf8"));
  assert.equal(heart.additionalContext.match(/Active task: .*BRIDGECODE demo \(([^)]+)\): KNOWN_SOLUTION · DEFINE/)?.[1],version);
  const log=(await readFile(path.join(root,"agentic/tasks/demo/log.jsonl"),"utf8")).trim().split("\n").map(l=>JSON.parse(l));
@@ -47,8 +47,8 @@ test(`${edition} hook with ${extensions.length?extensions.join("+"):"no extensio
  const compact=run({hook_event_name:"SessionStart",source:"compact"}).hookSpecificOutput.additionalContext;
  assert.match(compact,/Active task: [\s\S]*BRIDGECODE RECOVERY/,"the status line and the recovery after compaction");
  if(edition==="codex")assert.match(compact,/## FLOW[\s\S]*END_SIGNALS/,"Codex gets the policy back");
- else{assert.match(compact,/STATE DEFINE/,"the active task's state and card");assert.ok(!compact.includes("## FLOW"),"Claude Code re-reads CLAUDE.md itself");}
- assert.equal(run({hook_event_name:"SessionStart",source:"startup"}),null);
+ else{assert.match(compact,/DEFINE: decide/,"the active task's state and card");assert.ok(!compact.includes("## FLOW"),"Claude Code re-reads CLAUDE.md itself");}
+ assert.match(compact,/Map of Bridgecode/);assert.match(run({hook_event_name:"SessionStart",source:"startup"}).hookSpecificOutput.additionalContext,/^# Map of Bridgecode/,"a session starts with the map");
  assert.equal(run({hook_event_name:"Stop"}),null);
  const p=path.join(root,EDITIONS[edition].instruction);await writeFile(p,(await readFile(p,"utf8")).replace("## LAWS","## Altered"));
  assert.match(run({hook_event_name:"UserPromptSubmit"}).systemMessage,/integrity mismatch/);

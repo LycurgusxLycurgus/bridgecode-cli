@@ -1,23 +1,23 @@
-BRIDGECODE 4.6.7 — QUICK GUIDE — claude edition (Claude Code, CLAUDE.md)
+BRIDGECODE 4.6.8 — QUICK GUIDE — claude edition (Claude Code, CLAUDE.md)
 
 Tell your agent the outcome you want. Bridgecode picks one of four routes and states it on the first line of its reply:
 
   ASSESS            a review or an analysis: a judgment with evidence, no changes.
-  DIRECT            a known change whose check already exists: the change and one real run, nothing else.
+  DIRECT            a known change that fits in one sitting: a step back, the change, and seeing it work.
   KNOWN_SOLUTION    a task whose way of doing each feature is already known: built and judged through the engine.
   UNKNOWN_SOLUTION  anything uncertain, unfamiliar or driven by model output: built in place when the target is familiar. For an unfamiliar target the builder first works in a familiar form, then translates it under the same checks.
 
 THE ENGINE
 
-KNOWN_SOLUTION and UNKNOWN_SOLUTION work runs through a small engine in .bridgecode/engine/. It knows which step the task is in, tells the agent what that step needs, and refuses to skip a step the method requires: a step back before each attempt, the cheap checks before the real runs, a real run before progress is kept, or your answer to a question that is yours. It runs the checks itself and records what happened, so a claim in a report is something that ran. Each task gets its own branch (bc/<task>) and its own record in agentic/tasks/<task>/.
+KNOWN_SOLUTION and UNKNOWN_SOLUTION work runs through a small engine in .bridgecode/engine/. It keeps the facts: what changed, what each run showed and how long it took, whether that still holds, and what you said. The agent decides what to build and what is worth running. The engine refuses very little: building without first stepping back to look at the whole, saving without saying what the change could break, claiming something nothing shows, or closing with something still open. Each task gets its own branch (bc/<task>) and its own record in agentic/tasks/<task>/.
 
 THE FINISH LINE
 
-The agent first agrees the goals with you, then writes a rubric: one property per criterion, each tagged CORE (the vital few) or NON-CORE, each one decidable by a check, a real run read against the goal, or a reviewer. Each goal gets a run recipe: one command that runs the real product and the files that show the result. The rubric stays a draft while the core is built, every change logged with its reason, and freezes once every CORE criterion works; after that only a re-plan with you changes it, and at the end you see every CORE change against the first draft. You answer the decisions that are yours (goals, re-plans, acceptance, anything irreversible or public) as one question with a recommendation, answered yes, no, "yes, but…" or "no, but…", and the engine checks the words are yours; everything obvious and reversible the agent decides and logs.
+The agent sets the goals from your request: the best version of it you would be glad to receive, with nothing it does not need. You see them with the finished work. It asks first only when two readings would lead to different products, or when a wrong choice would be serious or hard to undo. If you want to define the work together, say so. The goals live in agentic/rubric.md with a few criteria each, CORE (what the goal cannot do without) or NON-CORE. The decisions that are yours (a change to what you asked for, accepting the work, anything irreversible or public) come as one question with a recommendation. Answer yes, no, "yes, but…" or "no, but…"; the engine checks that the words are yours.
 
 THE WORK
 
-The agent builds in shots: each one aims at every open criterion, core first, built in one sitting; cheap checks run first, then the goals' real runs, and what they show working is kept while the rest is the next shot's aim. A shot that breaks something already working is undone. When the same thing keeps failing, the engine calls for fresh loop-breakers or a re-plan you decide. One final gate runs everything end to end, has a fresh reviewer read what changed, and tidies the code and the memory. After every kept or undone shot you get one status line, a table per goal and the next action.
+DEFINE decides what to reach. LOOP builds it, uses the real product the way you will, and saves what works. When something fails, the agent finds the cause before changing anything. CONSOLIDATE makes the finished work lean: code, checks and steps the goal does not need go away. There the agent decides, once, whether anything is left to run on the whole and whether a fresh reader should look. CONDENSE keeps what makes the next task cheaper: a rule, a line of memory, something for later. ACCEPT hands the work to you with one question.
 
 MEMORY
 
@@ -25,7 +25,7 @@ agentic/rubric.md contains the Specification and the criteria that evaluate it, 
 
 TASTE
 
-Writing, copy, frontend design and image generation start from the root model's own default style. The first time one of them matters, the agent asks your permission to calibrate it: it gives you a prompt to run in a fresh chat with the same model and paste back. Say no and it uses a labeled self-named default instead.
+Writing, copy, frontend design and image generation start from the root model's own default style. Until it is calibrated, the agent works with a labeled self-named default and offers the calibration with the finished work: it gives you a prompt to run in a fresh chat with the same model and paste back.
 
 EXTENSIONS
 
@@ -33,8 +33,8 @@ Without extensions every role is your current model. The cheapGPT extension (che
 
 REPORTING A METHOD PROBLEM
 
-When Bridgecode itself got in the way (the engine, its cards, the policy or the hook), ask the agent to report it once the task is accepted or stopped. It reports only a failure it recorded during the work as a method problem and that would recur in other projects; a bug in your product is not reported. It shows you the exact report, with private paths, emails and credentials refused, and its sha256, and asks once. Your next message decides; a no sends nothing. Nothing ever leaves the project unless you configure a sink in .bridgecode/report-sink.json, for example {"command":["node","<path>/issue-sink.mjs","submit","--sink","<folder>","--consent","temporary/report-consent.json"],"preview":["node","<path>/issue-sink.mjs","preview"]}; without one you get the approved report to file yourself.
+When Bridgecode itself got in the way (the engine, its cards, the policy or the hook), the agent prepares a report at the end of the task, or when you ask. It covers only a failure it recorded during the work as a method problem and that would recur in other projects; a bug in your product is not reported. It shows you the exact report, with private paths, emails and credentials refused, and its sha256, and asks once. Your next message decides; a no sends nothing. Nothing ever leaves the project unless you configure a sink in .bridgecode/report-sink.json, for example {"command":["node","<path>/issue-sink.mjs","submit","--sink","<folder>","--consent","temporary/report-consent.json"],"preview":["node","<path>/issue-sink.mjs","preview"]}; without one you get the approved report to file yourself.
 
 HOOKS AND FILES
 
-CLAUDE.md holds the whole policy; bridgecode/ holds the specialists; .bridgecode/engine/ holds the engine, its flow, its cards and the role assignment. The hooks in .claude/settings.json show the task's status line every turn, record your messages so the engine can check that a decision really came from you, and remind the agent after compaction (Claude Code re-reads CLAUDE.md itself). Review them with /hooks once. Start a fresh session after installing or updating.
+CLAUDE.md holds the policy; bridgecode/ holds the specialists and MAP.md, which says when to open each one; .bridgecode/engine/ holds the engine, its flow, its cards and the role assignment. The hooks in .claude/settings.json give the agent the map when a session starts, show the task's status line every turn, record your messages so the engine can check that a decision really came from you, and remind the agent after compaction (Claude Code re-reads CLAUDE.md itself). Review them with /hooks once. Start a fresh session after installing or updating.

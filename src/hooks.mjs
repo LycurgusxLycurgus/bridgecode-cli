@@ -2,19 +2,22 @@ import { sha256, editionDef } from './manifest.mjs';
 import { CODEX_EXEC_PERMISSION } from './extensions.mjs';
 
 const SCRIPT = 'bridgecode-turn.mjs';
-// legacy=true reproduces the entries 4.3.x wrote, so their installations still verify before migration.
-export function hookEntries(root, edition = 'codex', legacy = false) {
+// An installation is verified against the entries its own version wrote: 4.3.x (legacy), these releases (the session hook only
+// after compaction), and every later one.
+const COMPACT_ONLY = ['4.6.0', '4.6.4-exp-build-11', '4.6.5', '4.6.6', '4.6.7'];
+export function hookEntries(root, edition = 'codex', legacy = false, version = null) {
+  const compact = legacy || COMPACT_ONLY.includes(version);
   // A JSON double-quoted absolute path works for spaces in supported shell hosts.
   // Reject shell-expansion characters instead of treating JSON escaping as shell escaping.
   if(/["`$%\r\n]/.test(root))throw new Error('Project path cannot be safely registered as a hook command; use --no-hooks');
   const command=`node "${root.replaceAll('\\','/')}/${editionDef(edition).hookPath}"`;
   if(edition==='codex')return {
     UserPromptSubmit:{hooks:[{type:'command',command,timeout:10,additionalContextLimit:legacy?1000:2000}]},
-    SessionStart:{matcher:'^compact$',hooks:[{type:'command',command,timeout:10,additionalContextLimit:legacy?9000:32000}]},
+    SessionStart:{matcher:compact?'^compact$':'^(startup|clear|compact)$',hooks:[{type:'command',command,timeout:10,additionalContextLimit:legacy?9000:compact?32000:40000}]},
   };
   return {
     UserPromptSubmit:{hooks:[{type:'command',command,timeout:10}]},
-    SessionStart:{matcher:'compact',hooks:[{type:'command',command,timeout:10}]},
+    SessionStart:{matcher:compact?'compact':'startup|clear|compact',hooks:[{type:'command',command,timeout:10}]},
   };
 }
 export function parseHookConfig(bytes) {

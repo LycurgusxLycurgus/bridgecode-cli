@@ -76,7 +76,7 @@ export async function verifyInstalled(context,metadata,read) {
   }
   const config=(metadata.hooksEnabled||metadata.permission)?parseHookConfig(await read(release.hookConfig)):null;
   if(metadata.hooksEnabled){
-    const expectedEntries=hookEntries(metadata.projectRoot,release.edition,release.legacy);
+    const expectedEntries=hookEntries(metadata.projectRoot,release.edition,release.legacy,release.version);
     if(!metadata.hookEntries||!sameKeys(expectedEntries,metadata.hookEntries))throw new Error('Incomplete hook coverage');
     for(const [event,entry]of Object.entries(expectedEntries)){
       const owned=ownedEntries(config.hooks[event]);

@@ -33,8 +33,10 @@ async function project(t, { method = true, product = true } = {}) {
   const turn = (text) => assert.equal(E(["turn"], text).code, 0);
   ok("init", "KNOWN_SOLUTION", "demo", "page title");
   turn("Please make the page title match the brand.");
-  if (product) ok("debug", "record", "--symptom", "the title helper drops accents", "--reproduce", "node title.mjs", "--cause", "a byte slice in the product", "--where", "work", "--scope", "universal", "--fixed", "yes", "--test", "yes");
-  if (method) ok("debug", "record", "--symptom", "status kept naming a closed goal after amend", "--reproduce", "amend G1.C1 then status", "--cause", "the engine's goal cache is not reset by amend", "--where", "method", "--scope", "universal", "--fixed", "no", "--test", "no");
+  // A step back after a failure leaves this record.
+  const failure = (o) => fs.appendFileSync(path.join(root, "agentic/tasks/demo/log.jsonl"), JSON.stringify({ t: new Date().toISOString(), state: "LOOP", ev: "debug", fixed: "open", test: "open", scope: "universal", ...o }) + "\n");
+  if (product) failure({ symptom: "the title helper drops accents", reproduce: "node title.mjs", cause: "a byte slice in the product", where: "work" });
+  if (method) failure({ symptom: "status kept naming a closed goal after amend", reproduce: "amend G1.C1 then status", cause: "the engine's goal cache is not reset by amend", where: "method" });
   const statePath = path.join(root, "agentic/tasks/demo/state.json");
   fs.writeFileSync(statePath, JSON.stringify({ ...JSON.parse(fs.readFileSync(statePath, "utf8")), state: "DONE" }));
   fs.appendFileSync(path.join(root, "agentic/tasks/demo/log.jsonl"), JSON.stringify({ t: new Date().toISOString(), state: "DONE", ev: "advance", to: "DONE", why: "accepted" }) + "\n");
@@ -56,7 +58,7 @@ async function project(t, { method = true, product = true } = {}) {
 }
 const sinkConfig = (root, extra = {}) => fs.writeFileSync(path.join(root, ".bridgecode/report-sink.json"), JSON.stringify({ command: ["node", SINK, "submit", "--sink", "sink-out", "--consent", "temporary/report-consent.json"], preview: ["node", SINK, "preview"], ...extra }));
 
-test("a universal product bug alone substantiates nothing; a product-only finding drafts nothing; reporting waits for DONE or STOPPED", async (t) => {
+test("a universal product bug alone substantiates nothing; a product-only finding drafts nothing; reporting waits until the work is done", async (t) => {
   const p = await project(t, { method: false });
   assert.match(p.ok("issue", "draft"), /Nothing substantiated to report.*not a method issue/s);
   fs.mkdirSync(path.join(p.root, "temporary/demo"), { recursive: true });
@@ -69,7 +71,7 @@ test("a universal product bug alone substantiates nothing; a product-only findin
   p.refused(/product-only/, "issue", "preview");
   // An active task cannot report yet.
   p.ok("init", "KNOWN_SOLUTION", "live", "next");
-  p.refused(/only once the task is resolved: live is in DEFINE/, "issue", "draft", "--task", "live");
+  p.refused(/once the work is done: live is in DEFINE/, "issue", "draft", "--task", "live");
 });
 
 test("draft, redaction, preview, fresh consent bound to the bytes, one submission to the offline sink", async (t) => {
@@ -79,7 +81,6 @@ test("draft, redaction, preview, fresh consent bound to the bytes, one submissio
   assert.match(listed, /debug record \(work, universal/); // listed, but never enough alone
   assert.match(listed, /owner turn: "Please make the page title match the brand\."/);
   assert.doesNotMatch(listed, /Can you report the problem/); // turns after the close are not part of the problem
-  assert.match(p.ok("debug", "report", "--task", "demo"), /Method issue candidates.*\n- #\d+ .*goal cache/);
 
   // Evidence must reach a method record; a leak refuses the draft and writes nothing.
   const { n } = p.finding();

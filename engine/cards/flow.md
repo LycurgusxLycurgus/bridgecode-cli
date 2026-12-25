@@ -1,23 +1,24 @@
-THE FUNDAMENTAL FLOW
+THE FLOW
 
-    ROUTE  BRIDGECODE: <ASSESS|DIRECT|KNOWN_SOLUTION|UNKNOWN_SOLUTION> — <reason>
-      ├─ no change ──────────────────────────▶ ASSESS: step back, judge with evidence
-      ├─ KNOWN, one shot, recipe exists ─────▶ DIRECT: the loop once, no task record
-      └─ otherwise ─▶ DEFINE ─▶ LOOP (shot × N) ─▶ GATE ─▶ ACCEPT ─▶ DONE
-                        ▲         │  ▲              │        │
-                        │         │  └─ fix, gate ◀─┘        │ no → LOOP
-                        │         ▼     again (smaller)      │
-                        │       DEBUG (any failure; a user's report)
-                        └── REDEFINE (a conflict or a forced re-plan; the user decides) · STOPPED
+    ROUTE ─┬─ nothing changes ─────────▶ ASSESS: step back, judge with evidence
+           ├─ known and small ─────────▶ DIRECT: step back, change it, see it work
+           └─ otherwise ▶ DEFINE ▶ LOOP ▶ CONSOLIDATE ▶ CONDENSE ▶ ACCEPT ▶ DONE
+                            what   build   make it      keep what   the user
+                            to     it and  lean         helps the   decides
+                            reach  see it               next task
+                                   work
 
-THE FUNDAMENTAL LOOP: step back → build → cheap checks → goal run → ratchet
+THE LOOP, the same in LOOP, CONSOLIDATE and CONDENSE
 
-    STEP BACK (full) + ONE-BLOCK
-      shot (aimed at every open criterion, CORE first)
-      ─▶ build all or almost all in one sitting
-      ─▶ run: typecheck/lint → affected existing tests → the locked law checks
-      ─▶ run --goal: the recipes of the goals due; judge the named fields
-      ─▶ ratchet: commit what is MET, BEST moves (--partial keeps what is MET)
-      ─▶ a failure: STEP BACK (full) ─▶ the debug sub-loop ─▶ rerun only what failed or what the fix touched
+    step back ▶ shot ▶ build ▶ see it work ▶ decide what else it could break ▶ ratchet (BEST moves)
+        ▲                          │
+        └──── the debug loop ◀─────┘ a failure: symptom ▶ see it happen ▶ cause ▶ where it sits ▶ fix ▶ see it work
 
-Transitions: DEFINE→LOOP (rubric parses, a recipe per goal, laws locked) · LOOP→GATE (nothing required open) · GATE→LOOP (a failure, or a criterion reopened) · GATE→ACCEPT (the gate complete) · ACCEPT→DONE (the user's yes) · ACCEPT→LOOP · any→REDEFINE (--why) · REDEFINE→DEFINE|LOOP (the user's decision) · →STOPPED (the user's yes to stopping).
+WHAT EACH STEP NEEDS
+- DEFINE → LOOP: a step back, and goals and criteria in the rubric.
+- LOOP → CONSOLIDATE: nothing required is open.
+- CONSOLIDATE → CONDENSE: the lean version is saved, and the two closing decisions are taken.
+- CONDENSE → ACCEPT: nothing required is open, every finding is settled, and the memory is written.
+- ACCEPT → DONE: the user's yes. A no goes back to LOOP.
+- Back to DEFINE from anywhere, with --why: the goal or the plan was wrong. A change to what the user asked for is the user's decision.
+- STOPPED from anywhere: the user's yes to stopping.

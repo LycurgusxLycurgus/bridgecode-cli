@@ -1,4 +1,4 @@
-The step back: written in the reply, as an analysis of the problem, at the start of every shot and after every failure (a failing run, a regression, a revert), then followed by the one-block (`{{cmd}} block "<the next action, whole>"`). {{format}} The engine refuses a step back that lacks a line, and one whose header does not match this task's status (`{{cmd}} card stepback` prints the template with this task's header).
-Record the full step back through stdin or stepback --file temporary/<slug>/stepback.md, never in a product file.
+THE STEP BACK: a reading of the whole problem, written before each shot and after every failure (a failing run, a revert, a finding you decided to fix). Read what exists first, then write it. {{format}}
+A few words per field are enough, and a conclusion that has not changed says "as before". Its Next is the one-block: the next action, whole. The engine refuses a step back that lacks a field. Give it through stdin, or stepback --file temporary/<slug>/stepback.md, never a product file.
 
 {{template}}

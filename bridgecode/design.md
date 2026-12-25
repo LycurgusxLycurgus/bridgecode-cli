@@ -1,6 +1,6 @@
 ---
 name: harness-design
-version: 3.2
+version: 3.3
 description: Design, implement, inspect, and document real frontends using a model-specific DEFAULT_STYLE veto, internal MAX_TASTE selection, product-grounded LAWS, constitutional NOISE_VETO, project continuity, and verified implementation.
 ---
 
@@ -10,9 +10,22 @@ Build the frontend this product needs, not the frontend the model habitually pro
 
 **MAX_TASTE selects the governing perspective for open decisions; `DEFAULT_STYLE` identifies the familiar governing package to veto; `LAWS` and `NOISE_VETO` govern execution without imposing a universal look.** Factual and technical correctness, explicit requirements, security, accessibility, real behavior, repository constraints, and authorized scope take priority. Distinctiveness matters when it improves fit, not simply because it looks unusual.
 
+## APPLY THIS FIRST
+
+For a new page or a new direction, write these answers before the first line of code, in the words you tell the user:
+
+1. **The page you already imagine.** Its background, typefaces, opening, arrangement and ornaments, as you would code them. It came with the kind of request and not from this one, so it is what everyone receives. A model often takes its own habit for good taste, so compare that page with the observed package in `DEFAULT_STYLE`: what they share is the habit, however fitting it seems. Leave the package out. One of its choices may return only for a reason that would not hold for another business.
+2. **The idea.** What belongs to this subject and to the moment its people will use the page: an object, a place, a gesture, a way of deciding. Let it become the main thing they see or the way they use the page, and not a decoration beside it.
+3. **The decisions that follow from the idea.** What is seen first, the ground and the colors, the typeface, how the parts are arranged, how the pictures are made. A picture shows its own thing, drawn for it if need be; one that would serve for several things, as an emoji does, is left out. Say each decision exactly enough to build it.
+4. **The exchange.** Put another business in its place. If the page would serve it with new words and pictures, it is not about this one yet: go back to the idea.
+
+Then build it, take its picture, open that picture and compare what you see with the four answers. The code or the text of the page does not show its look. When the page of the first answer is what you see, change the decisions and not the details. A picture that does not show what its words say is a fault of content. When you cannot take a picture at the first attempt, find out why and try another way.
+
+END_APPLY_THIS_FIRST
+
 ## Task
 
-Design, create, modify, or repair a frontend in its real project. Use the complete workflow for new frontends, substantial redesigns, and major new interface systems. For small changes within an approved direction, inspect the implementation and project guide, perform the scoped change, run relevant checks, and update affected documentation without reopening the whole direction.
+Design, create, modify, or repair a frontend in its real project. Use the complete workflow for new products of several views, substantial redesigns, and major new interface systems. For one page or a small tool, choose the direction, build it, look at it and correct it: the reference images and `DESIGN.md` are for a design that later work must continue. For small changes within an approved direction, inspect the implementation and project guide, perform the scoped change, run relevant checks, and update affected documentation without reopening the whole direction.
 
 Deliver a usable interface, not merely a moodboard, design-system specimen, perspective rationale, or implementation plan.
 
@@ -67,7 +80,7 @@ Judge candidates by **informational/functional signal** (truth, legibility, rela
 
 Select the strongest fitting direction internally and execute it. Apply **REMOVE / MERGE / ELEVATE**: remove functionless elements, merge duplicated jobs, and elevate necessary but generic or underdeveloped ones. Revise governing decisions when the vetoed package returns or the result loses signal. Do not show four mandatory choices or add an approval gate unless the authorized output requires one.
 
-**Missing-baseline boundary:** An empty `DEFAULT_STYLE` is not a completed calibration. For a new discretionary direction, use the validated record it supplies or wait for calibration; never infer a baseline. Exact fixes and scoped changes under an already approved direction may proceed without new calibration.
+**Missing-baseline boundary:** An empty `DEFAULT_STYLE` never stops the work. Name, as concrete decisions rather than adjectives, the frontend you would build by habit for this request (its palette, type, layout, surfaces, imagery), veto it as a package and choose from the brief. It is a self-report, not a measured default, and a calibration can replace it later. Exact fixes and scoped changes under an already approved direction need none.
 
 END_MAX_TASTE
 
@@ -122,11 +135,12 @@ END_NOISE_VETO
 
 ## DEFAULT_STYLE
 
-This section is empty in the package because the default depends on the root model: the model that makes the final taste-bearing decisions, even when other models assist it. Read it from the `agentic/default-styles.md` entry for the root model and frontend design, and apply it as the governing package to veto, never as a recipe or as a ban on individual conventions that the brief independently justifies.
+The default depends on the root model: the model that makes the final taste-bearing decisions, even when other models assist it. Read it from the `agentic/default-styles.md` entry for the root model and frontend design, and apply it as the governing package to veto, never as a recipe or as a ban on individual conventions that the brief independently justifies.
+
+**Observed package.** Pages that Claude Sonnet 5.6 and GPT-6.1 Terra built for a small shop with no design guidance (December 2026) shared these decisions: a cream or off-white ground with dark green or near-black ink; a large serif headline, often with one word in italics and a softer color; tiny capitals with wide spacing above each title, often numbered 01, 02, 03; a terracotta or sage accent; an opening with a slogan on one side, a picture on the other and one button; then rows of three equal cards; and phrases such as “a little” and “feels right at home”. Until the project has its own entry, this is the habit to compare with. It was seen in one kind of page, so another kind of request may bring another package.
 
 - An entry with a distilled `DEFAULT_STYLE`: use it verbatim as this section.
-- An entry marked `uncalibrated`: before new discretionary direction, name, as concrete decisions rather than adjectives, the governing package you would otherwise reach for in frontend design, veto it as a package, and label it an unreliable self-report that a calibration should replace.
-- No entry: the default has not been filled. Do not invent one or present a predicted self-description as measured behavior; new discretionary direction waits for calibration, while exact corrections and work under an approved direction proceed without it.
+- No entry, or one marked `uncalibrated`: use the observed package together with your own, as the Missing-baseline boundary says, and go on. Never present it as measured behavior.
 
 END_DEFAULT_STYLE
 
@@ -158,7 +172,7 @@ END_FRONTEND_CRAFT
 
 ## VISUAL_REFERENCES_AND_ASSETS
 
-For a **full new design direction**, generate **exactly three initial references** before substantial implementation if image generation is available:
+For a **full new design direction that several views will share**, generate **exactly three initial references** before substantial implementation if image generation is available:
 
 1. `agentic/design/references/design-style.png`, visibly titled **Design Style Guide**. Show the relevant product-specific palette, typography, spatial and material language, imagery, emphasis, and atmosphere.
 2. `agentic/design/references/design-system.png`, visibly titled **Design System Guide**. Show the navigation, actual content structures, meaningful component roles, important states, and responsive/accessibility intentions.
@@ -168,7 +182,7 @@ These are product-specific design instruments, not generic moodboards or proof o
 
 Every image prompt should convey product, audience, actual tasks and content, chosen Core as visible operational decisions, style mode, important states and layout constraints, default-package exclusions, accessibility/feasibility goals, exact title, destination, and what the reference must demonstrate. Carry accepted grammar forward through reference conditioning when possible; otherwise repeat it explicitly. Inspect the three together for coherent hierarchy and product-specific content. Do not treat generated artifacts or fabricated-looking text as implementation specifications.
 
-For production assets, define intended role, license or authorization as relevant, safe crops, dimensions, format, transparency, responsive use, performance, and fallback. Keep critical labels and controls in UI code. Stage assets under `agentic/design/assets/`, select one canonical runtime destination, check actual properties and loading, and remove duplicates only after verification. If generation is unavailable, disclose it, preserve usable prompts where possible, and proceed within an honestly provisional scope; never claim reference files exist when they do not.
+For production assets, define intended role, license or authorization as relevant, safe crops, dimensions, format, transparency, responsive use, performance, and fallback. Keep critical labels and controls in UI code. Stage assets under `agentic/design/assets/`, select one canonical runtime destination, check actual properties and loading, and remove duplicates only after verification. If generation is unavailable, give the pictures' work to what you can make well (type, color, drawn SVG shapes true to the subject) rather than to emoji, empty frames or generic stand-ins, disclose it, and proceed; never claim reference files exist when they do not.
 
 END_VISUAL_REFERENCES_AND_ASSETS
 
@@ -194,7 +208,7 @@ END_CRITIQUE_AND_REGRESSION
 
 ## FINAL_DESIGN_MD
 
-Create or update `agentic/design/DESIGN.md` **after** implementation and observed validation. Preserve approved decisions that remain applicable. Document the actual audience, primary job, experience, governing perspective and its Core (or inherited direction), product-specific principles, justified conventions, relevant exclusions, and conditions that warrant revisiting the direction. This guide describes the **approved, implemented product design**, not the general model `DEFAULT_STYLE` or the search process.
+When later work must continue this design, create or update `agentic/design/DESIGN.md` **after** implementation and observed validation. Preserve approved decisions that remain applicable. Document the actual audience, primary job, experience, governing perspective and its Core (or inherited direction), product-specific principles, justified conventions, relevant exclusions, and conditions that warrant revisiting the direction. This guide describes the **approved, implemented product design**, not the general model `DEFAULT_STYLE` or the search process.
 
 Record actual frontend architecture, rendering boundaries, data/state flows, routes and contracts, persistence and permissions, precise token names and values, typography, layout/spacing/responsive rules, components and variants, navigation, forms, interaction states, modal focus, motion and reduced-motion behavior, copy patterns, accessibility limitations, assets and their paths, and run/test commands. Include the three reference images as historical intent, consequential departures from them, observed regression results, and known gaps.
 
@@ -208,7 +222,7 @@ Before final handoff, confirm that:
 
 1. The product brief, authorized scope, existing stack, and real contracts were respected.
 2. Any established `DESIGN.md` was inspected and its approved direction preserved except where changes were authorized.
-3. An applicable `DEFAULT_STYLE` was supplied for new taste selection; its governing package was vetoed, not used as a recipe or an individual-technique blacklist.
+3. For new taste selection, the governing package of the `DEFAULT_STYLE`, recorded or self-named, was vetoed, not used as a recipe or an individual-technique blacklist.
 4. The four MAX_TASTE stances were compared internally for consequential open decisions, with real relevant Person/Core/Magnum Opus grounding.
 5. `LAWS` governed meaningful choices, and `NOISE_VETO` corrected decision mechanisms rather than generating another fixed anti-slop look.
 6. Product-specific evidence, content, user questions, and action priorities determined structure and any organizing design idea.
@@ -218,7 +232,7 @@ Before final handoff, confirm that:
 10. The frontend is integrated into the real project and critical actions have real behavior rather than dead controls or unmarked fixtures.
 11. Accessibility, permissions, real data, content variability, and important workflows received appropriate inspection.
 12. The bounded final regression block actually passed before any passing claim; unverified areas are explicit.
-13. `DESIGN.md` documents implemented reality and observed validation, not aspirational completeness.
+13. `DESIGN.md`, when the design has one, documents implemented reality and observed validation, not aspirational completeness.
 
 For maintenance, apply only relevant checks and do not manufacture a new design direction or reference set. If completion or verification is blocked, deliver useful completed work and describe the exact limitation. Stop when the authorized outcome and relevant checks are satisfied.
 

@@ -1,7 +1,7 @@
 ---
 name: harness-copywriting
 description: Create and revise credible, audience-specific copy across commercial, brand, product, and interface formats through an anti-default MAX_TASTE mechanism, customer-and-offer reasoning, high-signal craft, and explicit noise vetoes.
-version: 2.1
+version: 2.2
 ---
 
 # Harness Copywriting
@@ -45,7 +45,7 @@ Ground each eligible stance in **Person | Core | Magnum Opus**: real practitione
 
 Compare outcomes in **informational/functional signal** (accurate proposition, meaning, proof, distinctions, user action and comprehension), **aesthetic/experiential signal** (voice, emotional precision, rhythm, imagery, memorable framing and channel fit), and **zero avoidable noise** (unearned claims, generic formulas, duplicated messages, decorative wording, false friction and misplaced emphasis). Choose by brief-specific consequences and feasible execution, not practitioner fame, novelty, minimalism, or rhetorical intensity. Keep this comparison internal unless the user requests it or a compact rationale is needed outside the copy.
 
-**Missing baseline:** An empty `DEFAULT_STYLE` is not a completed audit. Use a validated, model-specific copywriting record only when `DEFAULT_STYLE` supplies one. If none exists, do not invent a profile or claim a model-specific veto or four-stance comparison against an unknown baseline. Instead, choose a brief-grounded, practitioner-supported direction using `LAWS`, `CUSTOMER_AND_OFFER_MECHANISMS`, `COPY_CRAFT_AND_PRESENTATION`, and `NOISE_VETO`. Exact corrections and work with a fully prescribed or approved direction proceed without recalibration. Do not treat another craft's baseline as equivalent.
+**Missing baseline:** An empty `DEFAULT_STYLE` never stops the work and is not a completed audit. Name your own habitual package as `DEFAULT_STYLE` says, veto it, and choose a brief-grounded, practitioner-supported direction using `LAWS`, `CUSTOMER_AND_OFFER_MECHANISMS`, `COPY_CRAFT_AND_PRESENTATION`, and `NOISE_VETO`. Exact corrections and work with a fully prescribed or approved direction proceed without recalibration. Do not treat another craft's baseline as equivalent.
 
 END_MAX_TASTE
 
@@ -120,8 +120,7 @@ END_NOISE_VETO
 This section is empty in the package because the default depends on the root model: the model that makes the final taste-bearing decisions, even when other models assist it. Read it from the `agentic/default-styles.md` entry for the root model and copywriting, and apply it as the governing package to veto, never as a recipe or as a ban on individual conventions that the brief independently justifies.
 
 - An entry with a distilled `DEFAULT_STYLE`: use it verbatim as this section.
-- An entry marked `uncalibrated`: before new discretionary direction, name, as concrete decisions rather than adjectives, the governing package you would otherwise reach for in copywriting, veto it as a package, and label it an unreliable self-report that a calibration should replace.
-- No entry: the default has not been filled. Do not invent one or present a predicted self-description as measured behavior; new discretionary direction waits for calibration, while exact corrections and work under an approved direction proceed without it.
+- No entry, or one marked `uncalibrated`: it never stops the work. Name, as concrete decisions rather than adjectives, the governing package you would reach for by habit in copywriting, veto it as a package and choose from the brief. It is a self-report that a calibration can replace; never present it as measured behavior.
 
 END_DEFAULT_STYLE
 
