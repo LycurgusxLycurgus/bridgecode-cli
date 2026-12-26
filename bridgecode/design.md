@@ -1,6 +1,6 @@
 ---
 name: harness-design
-version: 3.3
+version: 3.4
 description: Design, implement, inspect, and document real frontends using a model-specific DEFAULT_STYLE veto, internal MAX_TASTE selection, product-grounded LAWS, constitutional NOISE_VETO, project continuity, and verified implementation.
 ---
 
@@ -16,7 +16,7 @@ For a new page or a new direction, write these answers before the first line of 
 
 1. **The page you already imagine.** Its background, typefaces, opening, arrangement and ornaments, as you would code them. It came with the kind of request and not from this one, so it is what everyone receives. A model often takes its own habit for good taste, so compare that page with the observed package in `DEFAULT_STYLE`: what they share is the habit, however fitting it seems. Leave the package out. One of its choices may return only for a reason that would not hold for another business.
 2. **The idea.** What belongs to this subject and to the moment its people will use the page: an object, a place, a gesture, a way of deciding. Let it become the main thing they see or the way they use the page, and not a decoration beside it.
-3. **The decisions that follow from the idea.** What is seen first, the ground and the colors, the typeface, how the parts are arranged, how the pictures are made. A picture shows its own thing, drawn for it if need be; one that would serve for several things, as an emoji does, is left out. Say each decision exactly enough to build it.
+3. **The decisions that follow from the idea.** What is seen first, the ground and the colors, the typeface, how the parts are arranged, and what each picture has to do. Draw the picture when it explains, relates or gives identity; look for an existing one when people need to see something real. One that would serve for several things, as an emoji or a stock scene does, is left out. Say each decision exactly enough to build it.
 4. **The exchange.** Put another business in its place. If the page would serve it with new words and pictures, it is not about this one yet: go back to the idea.
 
 Then build it, take its picture, open that picture and compare what you see with the four answers. The code or the text of the page does not show its look. When the page of the first answer is what you see, change the decisions and not the details. A picture that does not show what its words say is a fault of content. When you cannot take a picture at the first attempt, find out why and try another way.
@@ -148,7 +148,7 @@ END_DEFAULT_STYLE
 
 Before major implementation, define product outcome, chosen stance/Person/Core/work, constraints, vetoed default package, subject-specific organizing idea when warranted, first encounter and progression, content claims or user questions, navigation, density, typography, palette, surface language, layout grammar, interaction and motion, accessibility, reference strategy, omissions, and quality thresholds. Compare materially different layouts when information architecture is unresolved; do not let an assigned visual style decide which content deserves to exist.
 
-Choose **code-only** style where code-native layout, type, geometry, color, CSS/SVG/canvas, and interaction carry the identity, or **code-plus-assets** when bespoke imagery/media materially improves meaning, recognition, atmosphere, navigation, or gameplay. Assets cannot replace missing functionality or a weak structure. Record the mode and roles.
+Choose **code-only** style where code-native layout, type, geometry, color, CSS/SVG/canvas, and interaction carry the identity, or **code-plus-assets** when imagery or media, made for it or already existing, materially improves meaning, recognition, atmosphere, navigation, or gameplay. Assets cannot replace missing functionality or a weak structure. Record the mode and roles.
 
 Define the smallest adequate tokens and primitives, including semantic state colors and accessibility requirements where relevant. Decide type roles and measure, responsive priorities, spacing ownership, and focus/state grammar. Preserve approved project decisions unless an authorized change demands otherwise. For major work, give a compact rationale only when requested or materially useful; do not turn internal comparison into another approval gate.
 
@@ -182,7 +182,7 @@ These are product-specific design instruments, not generic moodboards or proof o
 
 Every image prompt should convey product, audience, actual tasks and content, chosen Core as visible operational decisions, style mode, important states and layout constraints, default-package exclusions, accessibility/feasibility goals, exact title, destination, and what the reference must demonstrate. Carry accepted grammar forward through reference conditioning when possible; otherwise repeat it explicitly. Inspect the three together for coherent hierarchy and product-specific content. Do not treat generated artifacts or fabricated-looking text as implementation specifications.
 
-For production assets, define intended role, license or authorization as relevant, safe crops, dimensions, format, transparency, responsive use, performance, and fallback. Keep critical labels and controls in UI code. Stage assets under `agentic/design/assets/`, select one canonical runtime destination, check actual properties and loading, and remove duplicates only after verification. If generation is unavailable, give the pictures' work to what you can make well (type, color, drawn SVG shapes true to the subject) rather than to emoji, empty frames or generic stand-ins, disclose it, and proceed; never claim reference files exist when they do not.
+For production assets, define intended role, license or authorization as relevant, safe crops, dimensions, format, transparency, responsive use, performance, and fallback. Keep critical labels and controls in UI code. Stage assets under `agentic/design/assets/`, select one canonical runtime destination, check actual properties and loading, and remove duplicates only after verification. If generation is unavailable, let the work of each picture decide its source: what you can draw well in code, true to the subject, or an existing image that shows the real thing better than a drawing would, with a license that allows this use, its source noted, and seen in the page before it is kept. Emoji, empty frames and generic stand-ins do neither. Disclose what is a stand-in for the real thing, and proceed; never claim reference files exist when they do not.
 
 END_VISUAL_REFERENCES_AND_ASSETS
 

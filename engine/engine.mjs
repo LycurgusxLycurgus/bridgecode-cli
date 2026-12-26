@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Bridgecode engine 4.6.8: keeps the facts of a task (what changed, what each run showed and cost, what the user said), asks for the
+// Bridgecode engine 4.6.9: keeps the facts of a task (what changed, what each run showed and cost, what the user said), asks for the
 // judgments, and refuses only what is never negotiable. What to run is the agent's decision; the user's decisions stay with the user.
 // Vendored from cLoop 1.2.0 (github.com/Lycvrgvs/cLoop, cloop.mjs at 585f9c7afe66d53f37c92a221562021883ae1066) and adapted.
 // Node standard library only. Installed as .bridgecode/engine/engine.mjs; run from the repository root.
@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-export const VERSION = '4.6.8';
+export const VERSION = '4.6.9';
 const NATIVE = { codex: 'spawn_agent', claude: 'Agent tool', fusion: 'Agent tool', exp: 'Agent tool' }; // exp: fusion's name in roles.json before 4.6.7
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const sha256 = (x) => crypto.createHash('sha256').update(x).digest('hex');
@@ -227,7 +227,7 @@ export function formatMetrics(m) {
 const ROLES_ALL = ['planner', 'reviewer', 'loop-breaker', 'explorer', 'builder-dynamic', 'builder-mechanical'];
 const ROLE_CARD = { planner: 'planner', reviewer: 'judge', 'loop-breaker': 'breaker', explorer: 'explorer', 'builder-dynamic': 'dynamic', 'builder-mechanical': 'mechanical' };
 const METHOD_PATHS = ['.bridgecode/', '.codex/', '.claude/', 'bridgecode/', 'agentic/', 'temporary/', 'AGENTS.md', 'CLAUDE.md', 'README_HUMAN.txt'];
-const MIGRATES = ['4.6.3-exp', '4.6.5', '4.6.6', '4.6.7']; // task records this engine continues
+const MIGRATES = ['4.6.3-exp', '4.6.5', '4.6.6', '4.6.7', '4.6.8']; // task records this engine continues
 
 // ── Issue reports: a transferable method failure, reported only after the task is DONE or STOPPED and only with the
 // owner's consent to the exact bytes they previewed. Nothing leaves the project without the owner's own sink. ──

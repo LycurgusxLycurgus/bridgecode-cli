@@ -1,4 +1,4 @@
-BRIDGECODE 4.6.8 — QUICK GUIDE — fusion edition (Claude Code root with Codex sub-agents, CLAUDE.md)
+BRIDGECODE 4.6.9 — QUICK GUIDE — fusion edition (Claude Code root with Codex sub-agents, CLAUDE.md)
 
 Tell your agent the outcome you want. Bridgecode picks one of four routes and states it on the first line of its reply:
 

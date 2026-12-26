@@ -1,7 +1,7 @@
 ---
 name: anti-over-engineering
 description: Keeps any LLM work matched to its problem, with no self-justifying machinery, no missing essential handling and no measure satisfied in place of the goal. Use when designing, implementing, debugging or reviewing code, prompts, schemas, tests or any other work an LLM takes part in, and whenever asked for a Requisite Complexity review.
-version: 2.5
+version: 2.6
 ---
 
 # Negentropic Engineering
@@ -26,7 +26,7 @@ Models prefer addition over removal, the detail over the whole, the measure over
 
 > **Every mechanism must be justified by the problem, never by another mechanism.**
 
-A *mechanism* is any element of the solution that consumes attention or resources, or can fail.
+A *mechanism* is any element of the solution that consumes attention or resources, or can fail: a whole part, and also each rule, step or check inside it.
 
 **The trace test.** For any mechanism, ask: *what in the problem requires this?*
 
@@ -36,10 +36,11 @@ A *mechanism* is any element of the solution that consumes attention or resource
 | A real input or condition that has been observed | An earlier fix or design choice needs it |
 | A known property of the domain, even if not yet observed | The system's own verification needs it |
 | A constraint backed by evidence | It might happen: a risk with no evidence and no basis in the domain |
+| | It is customary, or appears in a standard the problem does not require |
 
 The test works in both directions:
 
-- **Too little:** something the domain actually varies on has no handling in the system. The problem requires something that is missing, so you add it.
+- **Too little:** the system fails to handle a required variation, or gives a wrong result on an input it must handle. Correct the cause. Declaring the failure a limit does not resolve it.
 - **Too much:** a mechanism's only justification points back into the system. Nothing in the problem requires it, so you remove it, along with whatever made it seem necessary.
 
 **How spirals form.** A failure is patched with a mechanism whose justification is an earlier design choice rather than the problem. The patch adds new failure surface. The next failure is patched in the same way, and the justifications form a chain that never reaches the problem. Every step seems reasonable on its own, but the system gradually becomes about itself. The warning sign is a fix whose justification cites an earlier fix.
@@ -89,7 +90,7 @@ Every law in this document applies these two tests to a recurring situation. A l
 Each law applies the trace test (T), the reality test (R), or both. The laws do not change with a project's stage. Stage only changes what the problem supplies as evidence: stakes, consumers and real inputs.
 
 **L1. Fit the real problem. (T)**
-Before building, establish the objective, the real inputs, the stakes and what counts as done. Requirements also have to pass the trace test. If a requirement contradicts the nature of the domain, challenge it before building around it. Scale safeguards to the real stakes, not to the author's anxiety. Define done in terms of the problem's outcomes, not the system's internal signals. Once set, the done criterion changes only on new requirements or new evidence, never on preference. A deliberate limit is recorded with the condition that would require revisiting it.
+Before building, establish the objective, the real inputs as they come, how the work fails, the stakes and what counts as done. Use these to decide what the system needs and how it should work. Requirements also have to pass the trace test. If a requirement contradicts the nature of the domain, challenge it before building around it. Scale safeguards to the real stakes, not to the author's anxiety. Define done in terms of the problem's outcomes, not the system's internal signals. Once set, the done criterion changes only on new requirements or new evidence, never on preference. A limit is deliberate when it leaves out what the problem does not need yet, and it is recorded with the condition that would require revisiting it.
 
 **L2. Give each responsibility to whatever does it reliably and most cheaply. (T)**
 Work with one correct answer over a closed set of cases belongs in deterministic code; a case that was forgotten is added. When the cases can never all be listed, the set is open: replace the list with the principle its items share, and let judgment decide. Work that needs judgment belongs to a model or a person. Work that mixes them is split: code owns the structure, the judge fills its fields. Never make a component do work that another component already does reliably, and never add a mechanism whose only job is to catch the mistakes of a misplaced responsibility. Move the responsibility instead. Before writing new code, use the first adequate mechanism that already exists: the codebase itself, then the standard library or platform, then an installed dependency. Write the smallest new code only when none of these is adequate.

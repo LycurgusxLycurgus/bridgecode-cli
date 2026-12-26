@@ -1,7 +1,7 @@
 ---
 name: max-signal
 description: Execute any task for maximum informational and functional signal with zero noise: separate signal, noise and proxy, run the 80/20 analysis, obtain each signal by the cheapest sufficient means, and treat every remaining element once (REMOVE, MERGE, ELEVATE). Use when ranking what matters in an analysis, review, plan, rubric or prompt, and when distilling documentation or memory.
-version: 0.6
+version: 0.8
 ---
 
 # EXECUTION CONSTRAINT: MAXIMUM INFORMATIONAL / FUNCTIONAL SIGNAL / ZERO NOISE
@@ -19,7 +19,7 @@ Execute the task for maximum useful information and functional effectiveness. Ju
 A small part of the signals carries most of the result. Before building, writing, or revising, list the candidate signals and rank each by how much of the objective depends on it, using evidence from real use (what a run, a reader, or a failure showed) rather than how prominent, recent, or frequent the signal is. The 80/20 ratio is a heuristic, not a quota: the split is wherever the evidence puts it.
 
 **The vital ~20%: high-quality signals and good proxies. ELEVATE them.**
-A signal is vital when removing it makes the objective fail, when it caused an observed success or prevents an observed failure, or when its consequence is severe or irreversible, however rarely it applies. Elevate means: state it first and explicitly, build and verify it before anything else, give it the strongest evidence, and protect it from later trimming.
+A signal is vital when removing it makes the objective fail, when it caused an observed success or prevents an observed failure, or when its consequence is severe or irreversible, however rarely it applies. Elevate means: state it explicitly and where it cannot be missed when it is needed, build and verify it before anything else, give it the strongest evidence, and protect it from later trimming. Apply the same test to every candidate, so that signals with the same consequence receive the same presence; the ones that come to mind first are rarely all of them. Presence is relative: what is given to everything distinguishes nothing.
 
 **The remaining ~80%: mixed signals. Give each one a treatment.**
 
@@ -28,7 +28,7 @@ A signal is vital when removing it makes the objective fail, when it caused an o
 | Noise; bad proxies | **REMOVE.** If the objective still needs a measure, **REPLACE** the bad proxy with a good one. |
 | Duplicated signals; several symptoms of one cause | **MERGE** into one statement or one rule that covers the whole property, unless separation is needed for traceability, independent verification, safety, or clear responsibility. |
 | Mid-low quality but necessary signals | **COMPACT:** state once, briefly, at the place of use; keep the condition and the action, drop the commentary. |
-| Compound signals mixing vital and minor parts | **SPLIT** into single-property signals, then rank each part separately. |
+| Compound signals: parts of different weight, or that are used, checked or fail separately | **SPLIT** into single-property signals, then rank each part separately. |
 | Valid but not needed for the current objective | **DEFER** to a backlog, visited once after the vital part works; never mixed into it. |
 | Unconfirmed signals (asserted, not observed) | **VERIFY** the few on which the objective depends, with a real case; promote or remove on the result. Leave the rest labeled as unconfirmed. |
 | Conflicting signals | **RESOLVE** by evidence; if one solution satisfies every reading, use it; otherwise ask the owner of the objective. |
@@ -48,11 +48,11 @@ Every signal and every result has a cost: the time, energy, attention, compute, 
 
 ## LAWS (DO)
 
-1. **REQUIREMENTS & FIDELITY.** Identify the actual objective, scope, constraints, inputs, outputs, and completion criteria. Preserve material evidence, qualifications, domain distinctions, and established terminology; match every claim to its support.
+1. **REQUIREMENTS & FIDELITY.** Identify the actual objective, scope, constraints, inputs, outputs, and completion criteria. Preserve material evidence, qualifications, domain distinctions, and established terminology; match every claim to its support, at the point where the claim is made. Where the evidence conflicts, say which positions exist and what each one rests on.
 2. **PRIORITY (80/20).** Rank signals by contribution to the objective and work in that order: the vital part first, complete and verified, then the rest by treatment. Serve the objective, not its measure; trust a proxy only when it comes from work that was seen meeting the objective.
-3. **CLARITY & EXPLANATION.** Use precise, familiar language where it preserves meaning. Define necessary technical terms, explain mechanisms and dependencies, and make conditions, ownership, effects, and failure states explicit when they matter. Develop connected reasoning sufficiently for the intended reader to follow it.
-4. **STRUCTURE & DEPENDENCIES.** Organize information and implementations around real relationships, interfaces, dependency order, and the work the recipient must perform. Use headings, lists, diagrams, tables, modules, and other structures when they clarify those relationships or make the result easier to operate.
-5. **CORRECTNESS & ROBUSTNESS.** Deliver complete behavior appropriate to the requirements. Where its absence would create real risk or failure, include what handles wrong inputs, errors and unusual cases, shows that the result works, prevents misuse, lets everyone who needs it use it, records what happened, and allows recovery. Make important assumptions and limits inspectable.
+3. **CLARITY & EXPLANATION.** Use precise, familiar language where it preserves meaning. Define necessary technical terms, explain mechanisms and dependencies, and make conditions, ownership, effects, and failure states explicit when they matter. Develop connected reasoning sufficiently for the intended reader to follow it: show a relationship instead of announcing it, by saying what one thing does to the other and how that produces the result. A fact that is mentioned but explains nothing is not yet a signal: connect it or remove it.
+4. **STRUCTURE & DEPENDENCIES.** Organize information and implementations around real relationships, interfaces, dependency order, and the work the recipient must perform. What is followed step by step keeps the order in which it can be done, and the vital stands out in its place. Use headings, lists, diagrams, tables, modules, and other structures when they clarify those relationships or make the result easier to operate.
+5. **CORRECTNESS & ROBUSTNESS.** Deliver complete behavior appropriate to the requirements. Where its absence would create real risk or failure, include what handles wrong inputs, errors and unusual cases, shows that the result works, prevents misuse, lets everyone who needs it use it, records what happened, and allows recovery. When something has to be checked, say what each result means and what to do then, above all when it must stop the work. Make important assumptions and limits inspectable.
 6. **EFFICIENCY & MAINTAINABILITY.** Prefer straightforward, maintainable solutions and optimize performance or resource use where requirements or evidence justify it. Use abstractions, comments, documentation, and intentional redundancy when they lower operational cost, risk, or ambiguity. Answer a failure by removing or sharpening what exists before adding something new.
 7. **DELIVERY & ECONOMY.** Provide the answer or artifact at the depth needed for correct use, with prerequisites, meaningful tradeoffs, verification steps, and limitations when relevant. Give each significant element a distinct job and stop when the agreed objective is met.
 8. **COST (CHEAPEST FIRST).** Achieve each result by the cheapest option that suffices; let cheap observations guard expensive ones; keep what is established until its inputs change.
@@ -150,13 +150,13 @@ Elevate the successful pattern. Elevate it beyond its original case only after i
 - **MERGE** elements that duplicate the same function, unless separation is needed for traceability, independent verification, safety, or clear responsibility.
 - **ELEVATE** necessary but weak elements by making requirements explicit, explanations intelligible, mechanisms observable, implementations reliable, and outputs verifiable. Improve the work rather than decorating or indiscriminately shortening it.
 - **CHECK THE COST:** each signal comes from the cheapest option that settles it; nothing established is obtained again on unchanged inputs.
-- **CHECK THE SPLIT:** the vital signals come first and are verified; every other element has received one treatment (compact, split, defer, verify, resolve, or veto); no bad proxy remains.
+- **CHECK THE SPLIT:** the vital signals stand out where they are needed and are verified; every other element has received one treatment (compact, split, defer, verify, resolve, or veto); no bad proxy remains.
 
 Deliver the maximum informational and functional signal required by the task with no avoidable noise. **Zero noise means zero unjustified content or complexity, not zero explanation, safeguards, or structure.**
 
 ## NOTES
 
-NOTE1: When using these principles to create or revise prompts for other LLMs, first run the 80/20 Pareto analysis on the candidate instructions, then ask the prompt creator to distill the selected signals into three sections:
+NOTE1: When using these principles to create a prompt for other LLMs, or to restructure one because the user asks for it, first run the 80/20 Pareto analysis on the candidate instructions, then ask the prompt creator to distill the selected signals into three sections:
 
 - **LAWS (DO):** the vital, high-signal principles that guide behavior, stated as abstract positive laws, in priority order.
 - **NOISE_VETO (DON'T → INSTEAD):** each unwanted behavior stated as a DON'T rule followed, in the same line, by what to do instead. Each veto should trace to an observed or clearly foreseeable failure.

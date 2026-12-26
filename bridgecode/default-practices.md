@@ -1,7 +1,7 @@
 ---
 name: default-practices
 description: Names the default practices of language models (standing inclinations they follow wherever an instruction leaves room) and the counter-practice for each, and their counterpart, the great capabilities (one-shot prompting and one-shot outputs) the work is shaped to use, so that code, prompts, agentic flows and agentic apps that models write, run or judge correct the default instead of its symptoms. Use before writing or revising any of these, and when a result shows one of the signals below.
-version: 1.2
+version: 1.4
 ---
 
 # Default Practices: What Models Do Unless Told Otherwise
@@ -9,19 +9,6 @@ version: 1.2
 **A model's default practices are corrected by stating the counter-practice as a principle with its reason, at the point where the default would act; never by suppressing each symptom as it appears.** Defaults are standing tendencies, not occasional mistakes: they act at every decision an instruction leaves open, and they look like diligence (more rules, more checks, every case covered, nothing left to judgment), which is why they survive review. Their cost stays invisible to the model: time, waiting, maintenance, spirals, and a finish line never reached.
 
 The recurring failure is symptom suppression: a default produces a bad result, and the designer adds a rule against that result. The rule is itself shaped by the same default (it adds, it fixes a detail, it targets a measure, it demands a deterministic answer, it restates the source), so the next result fails differently and another rule follows.
-
----
-
-## Apply this first
-
-**First read what already exists. Then, before running or changing anything, write one short paragraph:** the goal the person needs reached; what is already established, by a run that really covered it and that nothing has changed since; what the goal still lacks, or nothing; what your habit would do here, and whether the goal needs it. Then do what is lacking: whole when one sitting holds it, otherwise its vital part whole. When nothing is lacking, answer.
-
-**Four practices carry all the others:**
-
-1. **The goal over its measure.** Work for the outcome the person needs, and judge it by a real run read against it.
-2. **Nothing, something narrow, or everything.** Run only what the goal needs and nobody has seen working yet, or what is failing, and choose the smallest run that shows it. What a run established stays established until something it depends on changes.
-3. **Answer at the strength of the evidence.** When a real run shows the goal reached, say so first and plainly; a limit goes beside that answer, and replaces it only when it changes it. A failure nobody has seen is not a reason to look for one, nor to hold back the answer.
-4. **Remove before adding, then do it whole.** Take away what the goal does not need, and build the rest as one coherent result.
 
 ---
 
@@ -61,7 +48,7 @@ Their principles explain the defaults; they are not evidence that a particular c
 
 The capabilities of current models reduce to two, and the work is shaped to use them:
 
-- **One-shot prompting:** given one principle with its reason, or one example, a model applies it to cases it was never shown. The instruction is therefore the smallest set of principles, each with its reason, that decides the cases, not a rule per case (against D1 and D4).
+- **One-shot prompting:** given one principle with its reason, or one example, a model applies it to cases it was never shown. The instruction is therefore the smallest set of principles, each with its reason, that decides the cases, not a rule per case (against D1 and D4). It says what the result has to achieve, for whom each part of it is, and how much of it is enough, because its reader has only these words and tends to include whatever they permit.
 - **One-shot outputs:** given one prompt, a model produces a whole coherent result (a program, a document, an analysis) in a single turn, work that once took dozens of turns. It does best what it holds whole, so the work is given whole, as large as one coherent sitting holds, not fed in small steps.
 
 Reasoning and tool use extend these two rather than adding a third. Reasoning lets the model complete its own prompt before answering (the plan, the structure, the missing question); it is also what lets a model fill a structure field by field (hybrid decisions). Tool use and code execution carry that completion outside the text: code runs the deterministic part, and the model observes real output (deterministic decisions, and the goal run below). A conversation of many turns is one prompt extended by each turn. Multi-agent flows will extend the same two.
@@ -80,7 +67,7 @@ This is the counter-practice to D4. Decidable has three kinds, not two:
 
 - **Deterministic:** one right answer that code can compute from objective inputs (a format, a state transition, an exit code, an identity, a permission, a count). Code decides it, with explicit failure behaviour, and decides nothing else.
 - **Hybrid:** a fixed structure whose fields hold judgments: a verdict with named fields (the input, what was observed, the clause met or missed, what that establishes about the goal), or a structured output. Code owns the structure and checks its shape; the model fills each field. Matching applies inside it too: each field states what kind of answer it takes, and the structure never claims that a well-formed verdict is a true one.
-- **Judgment:** meaning, fitness, cause, proportion, taste. The model decides from the goal, principles with their reasons, vetoes, cues and evidence that could show it wrong. A judgment instruction must be clear and free of contradiction; it need not be, and cannot be, as unambiguous as code.
+- **Judgment:** meaning, fitness, cause, proportion, taste. The model decides from the goal, principles with their reasons, vetoes, cues and evidence that could show it wrong. A judgment instruction must be clear and free of contradiction, and where two of its principles conflict in a case, it says which one gives way and why; it need not be, and cannot be, as unambiguous as code.
 
 **The test of kind:** anything with even one unit of ambiguity is hybrid or judgment, not deterministic. When a decision mixes kinds, split it: the unambiguous part goes to code, the ambiguous part to a field or to a judge. User-owned decisions (goals, approved outcomes, outward or irreversible acts) stay with the user whatever their kind.
 
@@ -115,7 +102,7 @@ This is the counter-practice to D3 and D1 applied to verification. The default i
 2. **Whole (W):** Is the correction made at the cause, for the class, after a step back on the whole? (D2)
 3. **Goal (G):** Does a real run show the outcome itself? (D3)
 4. **Kind (K):** Is each decision's kind stated and matched to how open its set of cases is, and do the instruction, the expectation and the output match it? (D4)
-5. **Fidelity (F):** Are the long and decisive sources verbatim or cited, and is recall from the record? (D5)
+5. **Fidelity (F):** Are the long or decisive sources verbatim and cited, and is recall from the record? (D5)
 6. **Capability (C):** Is the work given whole for one sitting, instructed by principles with their reasons, and judged by a goal run? (§1.2)
 
 Every law below applies at least one of these tests.
@@ -128,7 +115,7 @@ Every law below applies at least one of these tests.
 
 **L2. See the whole before the detail. (W)** Step back when an event changes the plan, not only at fixed points. Name the cause from evidence and correct it once, at its origin, as a principle that holds for the class.
 
-**L3. Serve the goal, not its measure. (G)** Progress is the outcome newly established on real output. Never reread a criterion, weaken a check or count checks to obtain a pass.
+**L3. Serve the goal, not its measure. (G)** Progress is the outcome newly established on real output. Never reinterpret a criterion, weaken a check or count checks to obtain a pass. Answer at the strength of the evidence: what a real run showed is said first and plainly; a limit goes beside it, and replaces it only when it changes the answer; a failure nobody has seen does not hold the answer back.
 
 **L4. Match every decision to its kind. (K)** The kind follows the set: in a closed set, code decides when the facts settle the option and a judged field decides when choosing takes judgment; an open set takes judgment from principles; absolutes only for laws; every judgment instruction carries its reason.
 
@@ -181,4 +168,4 @@ The two trajectory cues come first and take precedence over single-event cues.
 
 ## 5. Applying this document
 
-To a prompt, flow, mechanism or check: classify each instruction and each check by kind first (§1.3), then read it against the seven defaults with the default test. A default survives by looking careful, so ask of each passage what the goal would lose without it; that it sounds rigorous, or was already there, is not an answer. What the goal would not lose is removed, not reworded. Correct where one line changes the decision; a default built into a mechanism (a wrong kind in code, a workload in an absolute) gets a structural correction, never a stack of lines. Concrete thresholds (how much work fits one sitting, which checks a stage runs) belong to the system that applies these principles, written as guides with their reasons and verified on real results before they are trusted. A correction is validated only when a real result shows the default no longer acting; until then it is a proposal.
+The defaults and tests here guide the work; the person receives the result, without an account of them unless they ask for it. To a prompt, flow, mechanism or check: classify each instruction and each check by kind first (§1.3), then read it against the seven defaults with the default test. A default survives by looking careful, so ask of each passage what the goal would lose without it; that it sounds rigorous, or was already there, is not an answer. What the goal would not lose is removed, not reworded. Correct where one line changes the decision; a default built into a mechanism (a wrong kind in code, a workload in an absolute) gets a structural correction, never a stack of lines. Concrete thresholds (how much work fits one sitting, which checks a stage runs) belong to the system that applies these principles, written as guides with their reasons and verified on real results before they are trusted. A correction is validated only when a real result shows the default no longer acting; until then it is a proposal.
