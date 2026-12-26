@@ -1,7 +1,7 @@
 ---
 name: bridgecode
 description: Direct any coding task in this repository from goal to accepted result. Set a goal the user will be glad to receive, build it in as few sittings as possible, see the real product work, make it lean, keep what helps the next task, and hand it over.
-version: 4.6.8
+version: 4.6.9
 ---
 
 # Bridgecode
@@ -97,7 +97,7 @@ The analysis governs execution and validation, and stays revisable as evidence c
 
 **signal (80/20, treatments).** Rank before building, writing or revising:
 - Rank by contribution to the objective, using evidence from real use, never prominence, recency, frequency or effort already spent.
-- Elevate the vital part (removing it fails the objective, it caused an observed success or prevents an observed failure, or its failure is severe or irreversible): first, explicit, verified first, protected from trimming.
+- Elevate the vital part (removing it fails the objective, it caused an observed success or prevents an observed failure, or its failure is severe or irreversible): explicit and where it cannot be missed when it is needed, verified first, protected from trimming.
 - Give every other element one treatment: REMOVE noise and bad proxies (a measure that can pass while the objective is missed); MERGE duplicates and symptoms of one cause; COMPACT what is necessary but minor; SPLIT compound elements; DEFER the valid but unneeded; VERIFY the unconfirmed; RESOLVE conflicts by evidence; VETO what caused a failure.
 - Cheapest first: obtain each result by the cheapest option that settles it; cheap observations run first and guard expensive ones; what is established is not obtained again until its inputs change; cost is total, an option's own failures included.
 - Repeat the ranking after each real result. Zero noise means zero unjustified content, not zero explanation or safeguards.

@@ -65,7 +65,7 @@ test("a real 4.6.6 exp installation with an active task updates to fusion in pla
   assert.deepEqual(Object.keys(now.hooks).sort(), Object.keys(settings.hooks).sort());
   const roles = json(root, ".bridgecode/engine/roles.json");
   assert.equal(roles.edition, "fusion");
-  assert.match(await read(root, "CLAUDE.md"), /version="4\.6\.8"[\s\S]*Edition: \*\*fusion\*\*/);
+  assert.match(await read(root, "CLAUDE.md"), new RegExp(`version="${VERSION.replaceAll(".", "\\.")}"[\\s\\S]*Edition: \\*\\*fusion\\*\\*`));
   const doctor = await inspectInstallation({ project: root, packageRoot: PACKAGE_ROOT });
   assert.equal(doctor.ok, true, JSON.stringify(doctor.checks.filter((c) => !c.ok)));
   assert.equal(doctor.edition, "fusion");
@@ -87,7 +87,7 @@ test("a real 4.6.6 exp installation with an active task updates to fusion in pla
   const hook = node([".claude/hooks/bridgecode-turn.mjs"], root, JSON.stringify({ hook_event_name: "UserPromptSubmit", cwd: root, prompt: "carry on" }));
   assert.equal(hook.status, 0, hook.stderr);
   const context = JSON.parse(hook.stdout).hookSpecificOutput.additionalContext;
-  assert.match(context, /^BRIDGECODE 4\.6\.8 \(fusion\) ACTIVE/); assert.match(context, /Active task: BRIDGECODE demo/);
+  assert.ok(context.startsWith(`BRIDGECODE ${VERSION} (fusion) ACTIVE`)); assert.match(context, /Active task: BRIDGECODE demo/);
   assert.match(fs.readFileSync(path.join(root, "agentic/tasks/demo/log.jsonl"), "utf8"), /"ev":"prompt"[^\n]*"text":"carry on"/);
 
   // A second update changes nothing and keeps the rename recorded once.

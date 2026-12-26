@@ -1,5 +1,49 @@
 # Changelog
 
+## 4.6.9
+
+### Get an answer the size of your problem
+
+You ask for a small change. Your agent gives you a plan for a much bigger project. Now you have to work out which parts you actually need.
+
+Your agent now asks of each part: what goes wrong without it? If the answer is nothing, it leaves the part out. What you need stays, and you get something you can use sooner.
+
+**[Update to Bridgecode 4.6.9](https://github.com/LycurgusxLycurgus/bridgecode-cli/blob/v4.6.9/README.md#update-an-existing-installation)**
+
+### Get an answer where Claude used to refuse
+
+You ask for help and Claude refuses to answer. There was nothing wrong with your request. The way Bridgecode asked Claude to think about your goal could cause the refusal.
+
+Now Claude thinks about what you really need and gets to work. You see what it understood in the result.
+
+### Before you update
+
+Update in place. Your rules, project memory and open tasks stay. For each open task, run `node .bridgecode/engine/engine.mjs migrate --task <slug>` once and continue where you left off. The way of working and the commands are the same as in 4.6.8.
+
+In your project's memory you may see the word `proposed`. It marks something your agent chose and you have not confirmed yet.
+
+### Are the answers better than the model's own?
+
+| Answers fitted to the problem vs. the same model alone | 4.6.8 | 4.6.9 |
+|---|---|---|
+| Preferred | 14 of 16 | **16 of 16** |
+| Clearly preferred | 9 of 16 | **11 of 16** |
+
+**Preferred every time, up from 14 of 16.**
+
+Two judges compared the answers without knowing which was which. We tested this one part of Bridgecode by itself, on two models, with one run for each answer.
+
+### Changelog
+
+- Your agent questions every rule, step and check that adds work.
+- Claude can work toward your goal without first writing an analysis of it.
+- Key points stand out, steps follow the order you need them in and important claims say what supports them.
+- Sales copy explains why someone would choose what you offer and flags missing facts.
+- Your agent writes and reviews prompts in one go and explains its choices. Ask to plan together if you prefer.
+- Pages can use existing photos when the license allows it and readers need to see the real thing.
+- Project notes separate your decisions from your agent's suggestions and open questions.
+- When two working principles conflict, your agent has clearer guidance on which to follow.
+
 ## 4.6.8
 
 ### Ask for something ambitious and see it working sooner

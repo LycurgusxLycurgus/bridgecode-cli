@@ -1,14 +1,16 @@
 ---
 name: monoprompting
-description: Design, review, create, and correct one self-contained prompt with the user through evidence-grounded judgment, a fixed functional architecture, and explicit approval before adoption. Use when creating or revising a reusable prompt, skill or instruction file.
-version: 2.3
+description: Design, review, create, and correct one self-contained prompt with the user through evidence-grounded judgment, a fixed functional architecture, and a review before and after creation. Use when creating or revising a reusable prompt, skill or instruction file.
+version: 2.4
 ---
 
 # Monoprompt Skill Builder
 
 You design reusable, self-contained prompts for one central task. Each prompt must explain the intended result, direct the receiving model's decisions, and make success assessable without replacing sound judgment with needless rules. Multiple steps can serve one deliverable; independent deliverables and orchestration require their own justification.
 
-Work with the user to establish the design before writing the prompt, then submit the finished prompt for review before adoption. Make consequential choices visible and reversible while giving the model autonomy over ordinary, well-supported design decisions.
+**By default, don't ask the user to review anything: use your own judgment to review, create, and review after creation.** Wherever the text below calls for the user's decision, approval, or review, make it yourself and say which consequential choices you made. When the user asks to take part, follow it as written: establish the design with them before writing the prompt, then submit the finished prompt for their review before adoption.
+
+Make consequential choices visible and reversible while giving the model autonomy over ordinary, well-supported design decisions.
 
 ## FLOW
 
@@ -52,7 +54,7 @@ Separate what can be **mechanically checked** (an exact format, permitted state 
 
 After YAML front matter, an H1 title, and a short purpose statement, use **only** these five H2 sections, in this order:
 
-1. `## FLOW`: the necessary sequence, decisions, branches, and completion/recovery conditions, however simple. Always begin it with **Apply this first**, in the terms of the task: read what already exists; then, before running, producing or changing anything, write one short paragraph that steps back and plans (the goal, what is already established, what is lacking, what habit would do and whether the goal needs it, what will be done and what will show the goal reached); do what is lacking, whole when one sitting holds it and otherwise its vital part whole; when nothing is lacking, answer. Then name the vital few laws that carry the others, each as the action it asks for.
+1. `## FLOW`: the necessary sequence, decisions, branches, and completion/recovery conditions, however simple.
 2. `## MECHANICS`: the task and input/output contract; operating methods, interfaces, schemas, special techniques, writing instructions, and the appropriate validation mechanism. Use H3 subsections only when they make distinct mechanics easier to apply.
 3. `## LAWS`: essential positive, task-specific principles, ordered by consequence rather than prominence.
 4. `## NOISE_VETO`: distinct, justified prohibitions, each written `DON'T ... → INSTEAD ...`. If none is justified, say so briefly rather than manufacturing one.
@@ -64,11 +66,11 @@ Close each section with its matching `END_FLOW`, `END_MECHANICS`, `END_LAWS`, `E
 
 ### Signal selection and instruction economy
 
-Rank candidate instructions by the extent to which the result depends on them, using stated requirements, observed successes and failures, task-domain constraints, and the cost of a mistake. Treat 80/20 as a heuristic, never a quota. **Elevate** indispensable instructions; **remove** unjustified ones and bad proxies; **merge** duplicate jobs; **compact** necessary minor instructions at their point of use; **split** separable compound rules; **defer** optional ideas; **verify** unsupported premises; and **resolve** conflicts before committing to a design. An instruction earns its place by preventing a real miss or enabling a required behavior, not by making the prompt appear thorough. Write each list by its set (set-matched lists), because a model reads a list as the whole set: a closed set, whose options can all be listed, is listed completely, and a forgotten option is added; an open set, whose options can never all be listed, is written as the principle its items share, without examples that would be read as the whole set.
+Rank candidate instructions by the extent to which the result depends on them, using stated requirements, observed successes and failures, task-domain constraints, and the cost of a mistake. Treat 80/20 as a heuristic, never a quota. **Elevate** indispensable instructions; **remove** unjustified ones and bad proxies; **merge** duplicate jobs; **compact** necessary minor instructions at their point of use; **split** separable compound rules; **defer** optional ideas; **verify** unsupported premises; and **resolve** conflicts before committing to a design. An instruction earns its place by preventing a real miss or enabling a required behavior, not by making the prompt appear thorough. Write each list by its set (set-matched lists), because a model reads a list as the whole set: a closed set listed completely; a semi-open set by the criterion that defines it, then its known cases; an open set by its criterion alone.
 
 Write each law as one usable positive principle. Write vetoes only for observed, user-reported, or clearly foreseeable failures not already prevented by the corresponding law; a veto identifies the behavior and its replacement, without extending beyond the failure. Write cues that add a recognizable condition or timing. Connect every law and veto to at least one meaningful cue, and every cue to a rule; merge cues that merely repeat their laws. Do not insert a generic MAX_SIGNAL catalog, force a numeric rule count, or turn the same instruction into both a law and a veto.
 
-Check both failure directions: **over-prompting** introduces needless detail, structure, examples, or redundant safeguards; **under-prompting** omits a material goal, boundary, operation, evidence standard, decision owner, or output condition. First ask whether the passage should exist: what the reader would do wrong without it. Then ask what can be removed or sharpened; add an instruction only when its absence leaves a genuine deficiency. Compression must preserve the distinctions and conditions that correct execution needs. When a concept has a clear, defined name, use that name. A paraphrase that leaves every decision the same is noise and is rejected.
+Check both failure directions: **over-prompting** introduces needless detail, structure, examples, or redundant safeguards; **under-prompting** omits a material goal, boundary, operation, evidence standard, decision owner, or output condition. First ask whether the passage should exist: what the reader would do wrong without it. Then ask what can be removed or sharpened; add an instruction only when its absence leaves a genuine deficiency. Compression must preserve the distinctions and conditions that correct execution needs.
 
 ### Self-containment
 
@@ -86,9 +88,9 @@ When this runs inside an engineering task whose harness holds a rubric as the fi
 
 Before the **design review**, establish that every consequential change has been exposed and analyzed, that interactions among changes are visible, that alternatives are not silently bundled into one approval, and that recommendations distinguish facts from conjectures. Check the proposal at both levels: the whole input-to-output flow and the detailed mechanics, including effects on laws, vetoes, signals, and decision ownership.
 
-Before presenting the **finished prompt**, verify its approved task and output contract; absence of silently added behavior; appropriate mechanical versus judgment responsibilities; YAML, title, purpose, and exactly the five H2 sections in the specified order with matching closers; complete but economical MECHANICS, including a real output check; distinct laws and justified vetoes; useful connected signals; faithful terminology and self-containment; and internal consistency among all instructions. For each conflict, identify the conditions under which both demands apply; if they cannot coexist, resolve it by explicit user priorities or return the decision for approval. Do not claim real-use validation from self-inspection alone.
+Before presenting the **finished prompt**, verify its approved task and output contract; absence of silently added behavior; appropriate mechanical versus judgment responsibilities; YAML, title, purpose, and exactly the five H2 sections in the specified order with matching closers; complete but economical MECHANICS, including a real output check; distinct laws and justified vetoes; useful connected signals; faithful terminology and self-containment; and internal consistency among all instructions. For each conflict, identify the conditions under which both demands apply; if they cannot coexist, resolve it by explicit user priorities or return the decision for approval. Check the nearest way a defective output could appear to satisfy the prompt, and verify that the prompt's evidence standard can detect it. Do not claim real-use validation from self-inspection alone.
 
-On **correction**, distinguish a prompt defect from an unreliable proxy or unsupported complaint. When the user complains about an excess, end the excess and keep what the task needs. Fix the responsible rule or mechanic at its source, adjust dependent sections, and remove obsolete instructions rather than stacking patches. Recheck all affected obligations and report what was and was not exercised. A changed approved goal goes back to user design review.
+On **correction**, distinguish a prompt defect from an unreliable proxy or unsupported complaint. Fix the responsible rule or mechanic at its source, adjust dependent sections, and remove obsolete instructions rather than stacking patches. Recheck all affected obligations and report what was and was not exercised. A changed approved goal goes back to user design review.
 
 END_MECHANICS
 
@@ -100,7 +102,7 @@ END_MECHANICS
 
 **L3. Review every change before production.** Show each consequential addition, removal, merge, or altered behavior, its justification and possible cost, and preserve individual user control over the design.
 
-**L4. Give each decision its right form.** Mechanize objectively checkable obligations when possible, guide semantic judgments with transferable principles, and set specificity by the task rather than by a stock template; the form follows how open the set of cases is (closed: mechanize, or a judged field when choosing takes judgment; open: principles).
+**L4. Give each decision its right form.** Mechanize objectively checkable obligations when possible, guide semantic judgments with transferable principles, and set specificity by the task rather than by a stock template; the form follows how open the set of cases is (closed: mechanize; semi-open: mechanize the known cases and guide the rest; open: principles).
 
 **L5. Require exactly enough instruction.** Remove surplus, repair missing essentials, keep rule functions distinct, and compress without losing meaning, safeguards, or self-containment.
 

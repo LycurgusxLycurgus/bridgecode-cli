@@ -139,7 +139,7 @@ test("unknown version and edited hook entry are diagnosed without writes",async 
 });
 test("released format-3 snapshots resolve every edition and pin their payload and hook bytes",async t=>{
  const {releaseFor}=await import("../src/verification.mjs"),context=await loadPackageContext(PACKAGE_ROOT);
- for(const version of ["4.6.0","4.6.4-exp-build-11","4.6.5","4.6.6","4.6.7"]){
+ for(const version of ["4.6.0","4.6.4-exp-build-11","4.6.5","4.6.6","4.6.7","4.6.8"]){
   const old=JSON.parse(await readFile(path.join(PACKAGE_ROOT,"legacy",version+".json"),"utf8"));
   assert.equal(old.version,version);assert.equal(old.format,3);assert.equal(sha256(old.hook),old.hookHash);
   for(const edition of ["codex","claude","exp","fusion"]){ // fusion is exp's current name: an older snapshot answers to both

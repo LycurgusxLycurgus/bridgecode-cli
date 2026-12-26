@@ -1,4 +1,4 @@
-BRIDGECODE 4.6.8 — QUICK GUIDE — claude edition (Claude Code, CLAUDE.md)
+BRIDGECODE 4.6.9 — QUICK GUIDE — claude edition (Claude Code, CLAUDE.md)
 
 Tell your agent the outcome you want. Bridgecode picks one of four routes and states it on the first line of its reply:
 
