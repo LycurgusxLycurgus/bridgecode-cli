@@ -2,14 +2,12 @@ import assert from "node:assert/strict";
 import { readFile, access } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
-import { execFileSync } from "node:child_process";
 import { PACKAGE_ROOT, PAYLOAD_PATHS, EDITION_LIST } from "./helpers.mjs";
-import { SPECIALISTS, EDITIONS, CARDS } from "../src/manifest.mjs";
+import { SPECIALISTS, EDITIONS } from "../src/manifest.mjs";
 // Static anchors of the policy text: they do not certify model behaviour.
 const text=p=>readFile(path.join(PACKAGE_ROOT,p),"utf8");
 const generalists=()=>Promise.all(EDITION_LIST.map(e=>text(`editions/${e}/${EDITIONS[e].instruction}`)));
 const specialists=async()=>Object.fromEntries(await Promise.all(SPECIALISTS.map(async n=>[n,await text(`bridgecode/${n}.md`)])));
-const section=(g,name)=>g.split(`\n## ${name}\n`)[1].split(`END_${name}`)[0];
 
 test("source and package payload are byte-identical",async t=>{
  const source=path.join(PACKAGE_ROOT,"../condensation");
@@ -19,41 +17,35 @@ test("source and package payload are byte-identical",async t=>{
   assert.deepEqual(await readFile(path.join(PACKAGE_ROOT,p)),await readFile(path.join(source,from)),p);
  }
 });
-test("the generalist's structure: front matter, purpose, FLOW, MECHANICS in order, LAWS L1-L10, NOISE_VETO V1-V18, SIGNALS, each closed",async()=>{
+test("the policy is the whole method: front matter, the three pillars, the four paragraphs, rules L1 to L5 in order, the owner's words",async()=>{
  for(const g of await generalists()){
   assert.match(g,/^---\nname: bridgecode\ndescription: .{40,}\nversion: [\w.-]+\n---\n\n# Bridgecode\n/);
-  assert.deepEqual([...g.matchAll(/^## (.+)$/gm)].map(m=>m[1]),["APPLY THIS FIRST","FLOW","MECHANICS","LAWS","NOISE_VETO","SIGNALS"]);
-  for(const s of ["FLOW","MECHANICS","LAWS","NOISE_VETO","SIGNALS"])assert.equal(g.split(`END_${s}`).length,2,s);
-  assert.deepEqual([...section(g,"MECHANICS").matchAll(/^### (.+)$/gm)].map(m=>m[1]),["The engine","CORE CARDS","ROLES AND INVOCATION","MEMORY","DEFAULT STYLES","REPORTING"]);
-  assert.deepEqual([...section(g,"LAWS").matchAll(/\*\*(L\d+) /g)].map(m=>m[1]),Array.from({length:10},(_,i)=>"L"+(i+1)));
-  assert.deepEqual([...section(g,"NOISE_VETO").matchAll(/\*\*(V\d+)\*\*/g)].map(m=>m[1]),Array.from({length:18},(_,i)=>"V"+(i+1)));
+  for(const head of ["Always","When the direction is open","When it will not end in this conversation","When cleaning up"])assert.match(g,new RegExp("^\\*\\*"+head+"\\.\\*\\* .+$","m"),head);
+  assert.deepEqual([...g.matchAll(/^- \*\*(L\d+)\*\* /gm)].map(m=>m[1]),["L1","L2","L3","L4","L5"]);
+  for(const s of ["**direction**","**continuity**","**correction**","agentic/goals.md","agentic/memory.md",'where "<words>"'])assert.ok(g.includes(s),s);assert.ok(!g.includes("{{"));
  }
 });
 test("the three generalists are identical outside their edition line and delegate invocation; sizes are reported",async t=>{
  const all=await generalists();
- const strip=s=>s.replace(/^Edition: .*$/m,"").replace(/^Every role is you or a fresh clone.*$/m,"");
+ const strip=s=>s.replace(/Edition: .*?(?= The files of Bridgecode)/m,"").replace(/^\*\*Helpers\*\*.*$/m,"");
  for(const g of all.slice(1))assert.equal(strip(g),strip(all[0]));
  EDITION_LIST.forEach((e,i)=>t.diagnostic(`${e} generalist: ${Buffer.byteLength(all[i])} bytes`));
 });
-test("the map names every specialist and card that ships, and nothing else; the generalist points to the map",async()=>{
- const map=await text("bridgecode/MAP.md"),part=(a,b)=>map.split(`\n## ${a}`)[1].split(`\n## ${b}`)[0];
- assert.deepEqual([...part("Specialists","Project memory").matchAll(/^\| `([a-z-]+)\.md`/gm)].map(m=>m[1]).sort(),[...SPECIALISTS].sort());
- assert.deepEqual([...part("Cards","Seeing").matchAll(/`([a-z]+)`/g)].map(m=>m[1]).sort(),[...CARDS].sort());
- for(const g of await generalists())assert.match(g,/bridgecode\/MAP\.md/);
+test("the map names every specialist that ships, and nothing else; the generalist points to the map",async()=>{
+ const map=await text("bridgecode/MAP.md"),part=map.split("\n## Specialists")[1].split("\n## Memory")[0];
+ assert.deepEqual([...part.matchAll(/^\| `([a-z-]+)\.md`/gm)].map(m=>m[1]).sort(),[...SPECIALISTS].sort());
+ for(const g of await generalists())assert.match(g,/`MAP\.md` lists them/);
 });
-test("the engine prints the flow its cards describe",()=>{
- const out=execFileSync(process.execPath,[path.join(PACKAGE_ROOT,"engine/engine.mjs"),"flow"],{cwd:PACKAGE_ROOT,encoding:"utf8"});
- for(const st of ["DEFINE","LOOP","CONSOLIDATE","CONDENSE","ACCEPT","DONE","STOPPED"])assert.match(out,new RegExp(st),st);
-});
-test("no retired verdict set or mechanism anywhere",async()=>{
- const cardTexts=await Promise.all(CARDS.map(c=>text(`engine/cards/${c}.md`)));
+test("no retired state, verdict set or mechanism anywhere",async()=>{
  const payload=[...await Promise.all(PAYLOAD_PATHS.filter(p=>!p.endsWith(".mjs")).map(text)),await text("hooks/bridgecode-turn.mjs")];
- for(const s of [...payload,...cardTexts]){
+ for(const s of payload){
   assert.doesNotMatch(s,/\b(FIX_NO_PLAN_CHANGES|UNRESOLVED|REPLAN|BLOCKED)\b/);
   assert.doesNotMatch(s,/pre-release gate|release gate|two gates/i);
   assert.doesNotMatch(s,/FIT\s*\/\s*REVISE|REVISE\s*\/\s*STOP|PASS\s*\/\s*FIX/);
   assert.doesNotMatch(s,/\bGATE\b|\bREDEFINE\b|--shared-gate|run recipe|counterfeit/);
+  assert.doesNotMatch(s,/\b(KNOWN_SOLUTION|CONSOLIDATE|CONDENSE|DEFINE)\b|\bratchet\b/);
   assert.doesNotMatch(s,/loop-mechanics|G0 Method|PREFLIGHT|CavePrompt|ACTIVE_EXTENSIONS|agentic\/analysis\.md/);
+  assert.doesNotMatch(s,/workflow\.md|--extension|engine\/cards|roles\.json|\bissue (draft|preview|consent|submit)\b/);
  }
 });
 test("no specialist points to another specialist, a generalist, a card or a persona; every one is in the standard format",async()=>{
@@ -71,6 +63,4 @@ test("taste-bearing specialists ship an empty default read from agentic/default-
   const s=all[n].split("## DEFAULT_STYLE\n")[1].split("END_DEFAULT_STYLE")[0];
   assert.match(s,/agentic\/default-styles\.md/);assert.ok(s.length<1500,n+" default is not empty");
  }
- const rule=all.monoprompting.split("### Writing rule\n")[1].split("\n### ")[0];
- assert.match(rule,/agentic\/default-styles\.md/);assert.match(rule,/writing rule/);assert.doesNotMatch(rule,/```/,"no shipped rule text");
 });

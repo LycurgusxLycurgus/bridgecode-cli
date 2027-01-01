@@ -7,7 +7,7 @@ import { installBridgecode, uninstallBridgecode, formatLifecycleSummary } from "
 import { parseManagedAgents, buildLegacyAgents, splitCanonicalAgents, pendingRulesBlock, parseRules } from "../src/repo-rules.mjs";
 import { sha256, payloadMap } from "../src/manifest.mjs";
 import { updateBridgecode } from "../src/update.mjs";
-import { fixture, PACKAGE_ROOT, simulatedPackage, snapshot, legacyFiles, legacyInstall, EDITION_LIST, read } from "./helpers.mjs";
+import { fixture, PACKAGE_ROOT, simulatedPackage, snapshot, legacyFiles, legacyInstall, snapshotInstall, EDITION_LIST, read } from "./helpers.mjs";
 const VERSION=JSON.parse(await readFile(path.join(PACKAGE_ROOT,"package.json"),"utf8")).version;
 const options=root=>({project:root,packageRoot:PACKAGE_ROOT});
 
@@ -33,7 +33,7 @@ for(const edition of EDITION_LIST)test(edition+": 4.3.2 to 4.6 preserves memory 
  if(edition==="codex"){
   await updateBridgecode({...options(root),dryRun:true});assert.deepEqual(await snapshot(root),before);
   await assert.rejects(updateBridgecode({...options(root),transactionFailAfterWrites:3}),/rolled back/);assert.deepEqual(await snapshot(root),before);
-  assert.match(formatLifecycleSummary(await updateBridgecode(options(root))),/run the Bridgecode adoption task/);
+  assert.match(formatLifecycleSummary(await updateBridgecode(options(root))),/stay and still count/);
   assert.equal((await updateBridgecode(options(root))).adoption,false,"no adoption line from a 4.6 installation");
   assert.ok((await read(root,"AGENTS.md")).endsWith(suffix));
   assert.equal(parseManagedAgents(await read(root,"AGENTS.md")).version,VERSION);
@@ -67,10 +67,10 @@ test("uninstall restores a project that had its own instructions and hooks",asyn
  const root=await fixture(t),text="# Mine\r\nKeep π.\r\n",settings={model:"x",env:{A:"1"},hooks:{UserPromptSubmit:[{hooks:[{type:"command",command:"echo mine"}]}]},permissions:{allow:["Bash(npm test:*)"]}};
  await writeFile(path.join(root,"CLAUDE.md"),text);await mkdir(path.join(root,".claude"));await writeFile(path.join(root,".claude/settings.json"),JSON.stringify(settings));
  const before=await snapshot(root);
- await installBridgecode({...options(root),edition:"fusion",extensions:["cloop:high"]});
+ await installBridgecode({...options(root),edition:"fusion"});
  const merged=JSON.parse(await read(root,".claude/settings.json"));
  assert.deepEqual([merged.model,merged.env,merged.hooks.UserPromptSubmit[0]],[settings.model,settings.env,settings.hooks.UserPromptSubmit[0]]);
- assert.deepEqual(merged.permissions.allow,["Bash(npm test:*)","Bash(codex exec:*)"]);assert.equal(merged.hooks.SessionStart[0].matcher,"startup|clear|compact");
+ assert.deepEqual(merged.permissions.allow,["Bash(npm test:*)"]);assert.equal(merged.hooks.SessionStart[0].matcher,"startup|clear|compact");
  assert.ok((await read(root,"CLAUDE.md")).endsWith(text));
  await uninstallBridgecode(options(root));
  assert.equal(await read(root,"CLAUDE.md"),text);
@@ -110,7 +110,7 @@ for(const marked of [false,true])test("4.1 "+(marked?"managed":"unmarked")+" mig
  assert.equal((await inspectInstallation({project:root,packageRoot:pkg})).ok,true);
 });
 for(const edition of EDITION_LIST)test(edition+": next-release failure restores all original bytes",async t=>{
- const root=await fixture(t);await installBridgecode({...options(root),edition,extensions:edition==="codex"?[]:["cloop:town"]});const before=await snapshot(root);
+ const root=await fixture(t);await installBridgecode({...options(root),edition});const before=await snapshot(root);
  const pkg=await simulatedPackage(t);
  await assert.rejects(updateBridgecode({project:root,packageRoot:pkg,transactionFailAfterWrites:2}),/rolled back.*Simulated interruption/s);
  assert.deepEqual(await snapshot(root),before);
@@ -202,4 +202,32 @@ test("fresh install transfers external rule markers immediately and update is a 
  const agents=await read(root,"AGENTS.md"),memory=await read(root,"agentic/architecture.md");
  assert.equal(parseRules(agents),null);assert.ok(agents.includes(before+after));assert.ok(memory.includes(rules));
  assert.equal((await updateBridgecode(options(root))).changes.length,0);
+});
+test("a 4.6.6 exp installation updates to fusion in place: the rename is recorded once, hooks stay and task records are untouched",async t=>{
+ const root=await fixture(t);await snapshotInstall(root,"4.6.6",{edition:"exp",extensions:["cheapgpt-cheap","cloop-town"]});
+ const record={"agentic/tasks/demo/state.json":"{\"version\":\"4.6.6\"}\n","agentic/tasks/demo/log.jsonl":"{\"ev\":\"note\",\"text\":\"kept\"}\n"};
+ for(const [p,s]of Object.entries(record)){await mkdir(path.dirname(path.join(root,p)),{recursive:true});await writeFile(path.join(root,p),s);}
+ const before=await snapshot(root);
+ assert.match(formatLifecycleSummary(await updateBridgecode({...options(root),dryRun:true})),/Edition renamed exp -> fusion/);
+ assert.deepEqual(await snapshot(root),before,"a dry run writes nothing");
+ assert.match(formatLifecycleSummary(await updateBridgecode(options(root))),/Edition renamed exp -> fusion/);
+ const state=JSON.parse(await read(root,".bridgecode/installation.json"));
+ assert.deepEqual([state.version,state.edition,state.migratedFrom,state.extensions,state.hooksEnabled],[VERSION,"fusion",{edition:"exp",version:"4.6.6"},[],true]);
+ assert.deepEqual(Object.keys(JSON.parse(await read(root,".claude/settings.json")).hooks).sort(),["SessionStart","UserPromptSubmit"]);
+ assert.match(await read(root,"CLAUDE.md"),/Edition: \*\*fusion\*\*/);
+ for(const [p,s]of Object.entries(record))assert.equal(await read(root,p),s,p);
+ const doctor=await inspectInstallation(options(root));assert.equal(doctor.ok,true);assert.equal(doctor.edition,"fusion");
+ assert.doesNotMatch(formatLifecycleSummary(await updateBridgecode(options(root))),/Edition renamed/);
+ assert.deepEqual(JSON.parse(await read(root,".bridgecode/installation.json")).migratedFrom,{edition:"exp",version:"4.6.6"});
+});
+test("--edition exp installs fusion, its former name",async t=>{
+ const root=await fixture(t);
+ assert.equal((await installBridgecode({...options(root),edition:"exp"})).verified,true);
+ const state=JSON.parse(await read(root,".bridgecode/installation.json"));
+ assert.deepEqual([state.edition,state.migratedFrom,state.permission],["fusion",undefined,null]);
+ await assert.rejects(installBridgecode({...options(root),edition:"nope"}),/use codex, claude or fusion; exp is the former name of fusion/);
+});
+
+for(const edition of EDITION_LIST)test(edition+': 4.6.11-exp snapshot updates',async t=>{
+ const root=await fixture(t);await snapshotInstall(root,'4.6.11-exp',{edition});await updateBridgecode(options(root));assert.equal((await inspectInstallation(options(root))).ok,true);assert.equal(JSON.parse(await read(root,'.bridgecode/installation.json')).version,VERSION);
 });

@@ -8,18 +8,6 @@ const SPAWNS = { codex: ["spawn_agent"], claude: ["Agent tool"], fusion: ["Agent
 // An edition's roles under its current or its former name: 4.6.7 roles data says fusion, the 4.6.6 snapshot says exp.
 const editionNames = edition => [...new Set([edition, canonicalEdition(edition), ...Object.keys(EDITION_ALIASES).filter(from => EDITION_ALIASES[from] === canonicalEdition(edition))])];
 
-// "cloop:town" -> "cloop-town"; at most one profile per extension.
-export function normalizeExtensions(specs) {
-  const ids = [...new Set(specs.map(s => {
-    const m = /^([a-z0-9]+):([a-z0-9-]+)$/i.exec(s);
-    const id = m ? `${m[1].toLowerCase()}-${m[2].toLowerCase()}` : s;
-    if (!EXTENSIONS.includes(id)) throw new Error(`Unknown extension: ${s} (use cheapgpt:cheap, cheapgpt:cheap-100, cloop:town or cloop:high)`);
-    return id;
-  }))].sort();
-  const names = ids.map(extensionName);
-  if (new Set(names).size !== names.length) throw new Error("At most one profile per extension");
-  return ids;
-}
 export const extensionName = id => id.split("-")[0];
 
 // One extension's vendored roles data for one edition: rows, the recommended root and the turn line.
@@ -196,7 +184,6 @@ export async function verifyStandalonesRemoved(read, found, plan) {
   if (left.length) throw new Error("Standalone removal incomplete: " + left.join(", "));
 }
 
-const suggestions = found => found.map(f => `--extension ${f.name}:${STANDALONES[f.name].choices.join("|")} (${f.extension.split(":")[1]} suggested)`).join(" ");
 export function standaloneMessage(found, plan, { project = ".", edition } = {}) {
   return [
     `Standalone orchestrator installed: ${found.map(f => `${f.name}${f.profile ? ` (${f.profile})` : ""}`).join(", ")}. Bridgecode stopped before writing anything.`,
@@ -206,10 +193,10 @@ export function standaloneMessage(found, plan, { project = ".", edition } = {}) 
     ...plan.dirs.filter(d => !d.endsWith("/cards")).map(d => `- remove the folder ${d}/ once empty`),
     ...plan.keeps.map(p => `- keep ${p}: the owner's report sink, not the standalone's`),
     `Ask the user whether to remove it. On a yes run: bridgecode install --project ${project} --replace-standalones`,
-    `Then they choose the extension: bridgecode install --project ${project} --edition ${edition ?? "codex|claude|fusion"} ${suggestions(found)}`,
+    `Then install again: bridgecode install --project ${project} --edition ${edition ?? "codex|claude|fusion"}`,
   ].join("\n");
 }
 export function replacedMessage(found, { project = ".", edition } = {}) {
   return found.map(f => `Removed standalone ${f.name}${f.profile ? ` (${f.profile})` : ""}.`).join(" ") +
-    ` Choose the extension and re-run: bridgecode install --project ${project} --edition ${edition ?? "codex|claude|fusion"} ${suggestions(found)}`;
+    ` Now run: bridgecode install --project ${project} --edition ${edition ?? "codex|claude|fusion"}`;
 }

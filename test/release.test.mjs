@@ -17,11 +17,13 @@ test("stable and prerelease versions are told apart", () => {
 });
 
 test("the current version releases with its own changelog section as notes", () => {
+  assert.throws(() => releasePlan("v0.0.0", pkg, changelog), /does not match/);
+  const heading = changelog.split(/\r?\n/).find(line => line.startsWith(`## ${pkg.version} `) || line === `## ${pkg.version}`);
+  if (heading?.includes("(candidate)")) return assert.throws(() => releasePlan(`v${pkg.version}`, pkg, changelog), /candidate/);
   const plan = releasePlan(`v${pkg.version}`, pkg, changelog);
   assert.equal(plan.kind, releaseKind(pkg.version));
   assert.ok(!plan.notes.startsWith("## "));
   assert.ok(!/^## /m.test(plan.notes), "notes stop at the next section");
-  assert.throws(() => releasePlan("v0.0.0", pkg, changelog), /does not match/);
 });
 
 test("4.6.5 notes carry the shared-gate saving with its scope", () => {

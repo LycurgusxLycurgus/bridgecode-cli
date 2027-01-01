@@ -8,8 +8,8 @@ import { runMetrics, formatMetrics } from "./metrics.mjs";
 const HELP = `Bridgecode CLI
 
 Usage:
-  bridgecode install   [--project <path>] [--edition codex|claude|fusion] [--extension <name>:<profile>]... [--replace-standalones] [--dry-run]
-  bridgecode update    [--project <path>] [--extension <name>:<profile>]... | [--no-extensions] [--dry-run]
+  bridgecode install   [--project <path>] [--edition codex|claude|fusion] [--explore auto|together] [--replace-standalones] [--dry-run]
+  bridgecode update    [--project <path>] [--explore auto|together] [--dry-run]
   bridgecode uninstall [--project <path>] [--dry-run]
   bridgecode doctor    [--project <path>]
   bridgecode metrics   [--project <path>]
@@ -17,14 +17,13 @@ Usage:
 
 Options:
   --edition codex|claude|fusion
-                               codex: AGENTS.md (default); claude: CLAUDE.md; fusion: CLAUDE.md with Codex sub-agents.
+                               codex: AGENTS.md (default); claude: CLAUDE.md; fusion: the same as claude, kept for its installations.
                                exp is the former name of fusion and still installs it; update turns an exp
                                installation into fusion in place. Changing the edition is uninstall + install.
-  --extension <name>:<profile> cheapgpt:cheap, cheapgpt:cheap-100, cloop:town or cloop:high (repeatable,
-                               one profile per extension). On update it replaces the installed set.
-  --no-extensions              Remove every installed extension.
+  --explore auto|together      When a request leaves the direction open: auto, the agent explores alone and builds (default);
+                               together, it explores with the user until they ask to build. update changes it.
   --replace-standalones        With the user's yes: remove a standalone cheapGPT or cLoop (exactly what it installed)
-                               and stop; then install again with the --extension the user chooses. Without it, install
+                               and stop; then install again. Without it, install
                                prints the removal plan and exits 2.
   --hooks | --no-hooks         Configure the per-turn and compaction hooks (default: on).
   --json                       Structured output.
@@ -41,13 +40,13 @@ export function parseArguments(argv) {
     else if (argument === "--json") options.json = true;
     else if (argument === "--project") options.project = value("--project");
     else if (argument === "--edition") options.edition = value("--edition");
+    else if (argument === "--explore") options.explore = value("--explore");
     else if (argument === "--extension") options.extensions.push(value("--extension"));
-    else if (argument === "--no-extensions") options.noExtensions = true;
+    else if (argument === "--no-extensions") continue; // what this version always does
     else if (argument === "--replace-standalones") options.replaceStandalones = true;
     else if (argument === "--help" || argument === "-h") return { command: "help", options };
     else throw new Error(`Unknown argument: ${argument}`);
   }
-  if (options.noExtensions && options.extensions.length) throw new Error("--extension and --no-extensions are exclusive");
   return { command, options };
 }
 

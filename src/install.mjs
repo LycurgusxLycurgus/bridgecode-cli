@@ -1,9 +1,10 @@
-import { assertProjectDirectory, loadPackageContext, readOptional, METADATA_PATH, sha256, legacyContext, EDITIONS, assertEdition, payloadMap, ROLES_PATH, canonicalEdition, isFusion } from "./manifest.mjs";
+import { oldInstructions } from './old-instructions.mjs';
+import { MAP_PATH, MAP_ASIDE, EXPLORE, assertProjectDirectory, loadPackageContext, readOptional, METADATA_PATH, sha256, legacyContext, EDITIONS, assertEdition, payloadMap, ROLES_PATH, canonicalEdition, isFusion } from "./manifest.mjs";
 import { parseManagedAgents, buildManagedAgents, adoptUnmarkedAgents, adoptKnownUnmarked, adoptLegacy, migrateRules, ARCHITECTURE_PATH, IMPORT_NOTICE } from "./repo-rules.mjs";
 import { removeBootstrap, parseBootstrap } from "./instructions.mjs";
 import { mergeHooks } from "./hooks.mjs";
 import { verifyInstalled, instructionBudget, releaseFor, installedEdition, installedExtensions } from "./verification.mjs";
-import { normalizeExtensions, detectStandalones, standaloneMessage, planStandaloneRemoval, verifyStandalonesRemoved, replacedMessage } from "./extensions.mjs";
+import { detectStandalones, standaloneMessage, planStandaloneRemoval, verifyStandalonesRemoved, replacedMessage } from "./extensions.mjs";
 import { rmdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { applyTransaction, JOURNAL } from "./transaction.mjs";
@@ -50,7 +51,7 @@ async function replaceStandalones(s,found,{command,project,edition,dryRun,replac
     output:(dryRun?"DRY RUN, zero writes. ":"")+replacedMessage(found,{project,edition})};
 }
 
-export async function prepareLifecycle({command,project=".",packageRoot,dryRun=false,edition,extensions,noExtensions=false,hooks,replaceStandalones:replace=false,transactionFailAfterWrites=0}={}) {
+export async function prepareLifecycle({command,project=".",packageRoot,dryRun=false,edition,explore,extensions,hooks,replaceStandalones:replace=false,transactionFailAfterWrites=0}={}) {
   const s=await begin(project,packageRoot),{root,context,read,metadata,set,changes}=s;
   const standalones=await detectStandalones(read,root);
   if(standalones.length)return replaceStandalones(s,standalones,{command,project,edition,dryRun,replace,transactionFailAfterWrites});
@@ -59,8 +60,11 @@ export async function prepareLifecycle({command,project=".",packageRoot,dryRun=f
   const recorded=metadata?canonicalEdition(installedEdition(metadata)):null;
   if(edition!==undefined)edition=assertEdition(edition);
   if(recorded&&edition&&edition!==recorded)throw new Error(`Installed edition is ${recorded}. Changing the edition is an uninstall and a fresh install (agentic/ is preserved): run bridgecode uninstall, then bridgecode install --edition ${edition}`);
+  if(explore!==undefined&&!EXPLORE.includes(explore))throw new Error(`Invalid --explore value: ${explore} (use ${EXPLORE.join(" or ")})`);
+  explore??=metadata?.explore??"auto";
   const ed=recorded??edition??"codex",{instruction,hookConfig,hookPath}=EDITIONS[ed];
-  const extensionIds=noExtensions?[]:extensions?.length?normalizeExtensions(extensions):installedExtensions(metadata);
+  if(extensions?.length)throw new Error("Extensions are not part of this version: every helper is a fresh copy of the model you use. Run the same command without --extension");
+  const extensionIds=[],retiredExtensions=installedExtensions(metadata);
   const version=context.packageJson.version;
   const release=await releaseFor(context,version,{edition:ed,extensions:extensionIds});
 
@@ -93,14 +97,16 @@ export async function prepareLifecycle({command,project=".",packageRoot,dryRun=f
 
   const previousManaged=metadata?.managedFiles??Object.fromEntries(Object.entries(oldHashes).filter(([p])=>p!=="AGENTS.md"));
   const desired={},sources=payloadMap(ed);
-  for(const [p,h]of Object.entries(release.files)){
+  const ownMap=await read(MAP_PATH),mapAside=Boolean(ownMap)&&!Object.hasOwn(previousManaged,MAP_PATH)&&sha256(ownMap)!==release.files[MAP_PATH]; // the project's own map stays
+  for(const [target,h]of Object.entries(release.files)){
+    const p=target===MAP_PATH&&mapAside?MAP_ASIDE:target;
     const current=await read(p);
     if(current&&!Object.hasOwn(previousManaged,p)&&(mode!=="adopt current source"||sha256(current)!==h))throw new Error("New payload path conflicts with repository content: "+p);
     if(current&&Object.hasOwn(previousManaged,p)&&sha256(current)!==previousManaged[p])throw new Error("Managed file conflict: "+p);
-    desired[p]=h;await set(p,Buffer.from(context.texts[sources[p]]));
+    desired[p]=h;await set(p,Buffer.from(context.texts[sources[target]]));
   }
-  // The resolved role assignment for the engine; generated, so outside the owned set.
-  await set(ROLES_PATH,Buffer.from(JSON.stringify(release.ext.rolesJson,null,2)+"\n"));
+  // The role assignment of versions with extensions: written by their CLI, so it goes with them.
+  if(await read(ROLES_PATH))await set(ROLES_PATH,null);
 
   const hooksEnabled=hooks??metadata?.hooksEnabled??true;
   const needPermission=isFusion(ed)&&release.ext.needsCodexExec;
@@ -133,7 +139,7 @@ export async function prepareLifecycle({command,project=".",packageRoot,dryRun=f
   const parsedNext=parseManagedAgents(migrated.agents);
   // The rename is recorded once, from the installation that still said exp; hooks, permission and extensions carry over as they are.
   const migratedFrom=metadata?.migratedFrom??(metadata&&installedEdition(metadata)!==ed?{edition:installedEdition(metadata),version:metadata.version}:undefined);
-  const next={package:"@bridgecode/cli",version,schemaVersion:2,projectRoot:root,edition:ed,...(migratedFrom?{migratedFrom}:{}),
+  const next={package:"@bridgecode/cli",version,schemaVersion:2,projectRoot:root,edition:ed,explore,...(migratedFrom?{migratedFrom}:{}),
     extensions:extensionIds.map((id,i)=>({id,turnLine:release.ext.turnLines[i]})),
     instructionFiles:[],managedFiles:desired,agents:{path:instruction,managedHash:parsedNext.managedHash},bootstraps:{},
     hooksEnabled,hookEntries:hookEntryHashes,hookConfigCreated,permission};
@@ -141,10 +147,11 @@ export async function prepareLifecycle({command,project=".",packageRoot,dryRun=f
   const projected=async p=>changes.has(p)?changes.get(p):read(p);
   await instructionBudget(projected,instruction);
   await verifyInstalled(context,next,projected);
-  const summary={command,projectRoot:root,version,edition:ed,...(migratedFrom&&!metadata?.migratedFrom?{renamed:`${migratedFrom.edition} -> ${ed}`}:{}),extensions:extensionIds,assignment:release.ext.line,dryRun,agentsMode:mode,instruction,
+  const summary={command,projectRoot:root,version,edition:ed,explore,mapAside,...(migratedFrom&&!metadata?.migratedFrom?{renamed:`${migratedFrom.edition} -> ${ed}`}:{}),extensions:extensionIds,retiredExtensions,dryRun,agentsMode:mode,instruction,
     changes:[...changes].map(([p,b])=>({path:p,action:b===null?"remove verified managed file":"write"})),
     migrationPending:migrated.architecture?.includes(IMPORT_NOTICE)??false,hooksEnabled,permission,adoption:!/^4\.[56]\./.test(metadata?.version??""),verified:false};
   summary.verified=await commit(s,async()=>{await verifyInstalled(context,next,p=>readOptional(root,p));},dryRun,transactionFailAfterWrites);
+  if(command === "update") summary.oldInstructions = await oldInstructions(root, instruction);
   return summary;
 }
 export const installBridgecode = options => prepareLifecycle({...options,command:"install"});
@@ -186,14 +193,17 @@ export function formatLifecycleSummary(s){
   return [
     `${s.dryRun?"DRY RUN":"DONE"}: Bridgecode ${s.version} ${s.command} (${s.edition} edition) for ${s.projectRoot}`,
     `${s.instruction}: ${s.agentsMode}`,
-    s.assignment,
+    `When a request leaves the direction open, the agent ${s.explore==="together"?"explores it with you (together)":"explores it alone and builds (auto)"}. Change it: update --explore ${s.explore==="together"?"auto":"together"}.`,
+    s.mapAside?"This project has its own MAP.md, which stays; Bridgecode's is in bridgecode/MAP.md.":"",
+    s.oldInstructions?`NOTE  ${s.oldInstructions}`:"",
+    s.retiredExtensions?.length?`Extensions removed: ${s.retiredExtensions.join(", ")}. This version has none.`:"",
     s.renamed?`Edition renamed ${s.renamed}: the same edition under its current name; hooks, permission, extensions and agentic/ are kept.`:"",
     ...(s.changes.length?s.changes.map(c=>c.action+": "+c.path):["No changes required; installation is idempotent."]),
     s.dryRun?"Projected verification passed; zero writes.":"Doctor passed for the installed payload and registration.",
     s.migrationPending?"Repo rules are preserved in agentic/architecture.md. URGENT: imported constraints remain binding and unverified until reconciled with code/tests; implement corrections only within authorized scope.":"No imported rules are flagged for verification.",
     s.hooksEnabled?`Hooks configured, not runtime-certified. Trust this project and review /hooks.`:"Hooks disabled; the agent follows the instruction file directly.",
     s.permission?`Permission ${s.permission.added?"added":"found"}: Bash(codex exec:*) in .claude/settings.json.`:"",
-    s.adoption&&!s.dryRun?"Recommended first task if this project already has plans, rubrics, specs or architecture notes: ask the agent to \"run the Bridgecode adoption task\" (bridgecode/memory.md, ADOPTION), which rewrites them into the memory templates without changing product behaviour.":"",
+    s.adoption&&!s.dryRun?"Plans, rubrics, specs and architecture notes this project already has stay and still count: the agent links them from agentic/memory.md.":"",
     "Start a fresh task/session after installing or updating.",
   ].filter(Boolean).join("\n");
 }

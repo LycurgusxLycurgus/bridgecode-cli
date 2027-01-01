@@ -1,5 +1,42 @@
 # Changelog
 
+## 4.6.12
+
+### Close the conversation and pick up tomorrow
+
+You spend an evening with your agent and decide a lot. The next day you open a new conversation and explain it all again, or find that it undid something you had agreed.
+
+Now you say "continue". Your agent starts from what you asked for, what you settled and what is still pending. Every message you wrote is kept whole on your computer, so a limit you set last week still holds.
+
+**[Update to Bridgecode 4.6.12](https://github.com/LycurgusxLycurgus/bridgecode-cli/blob/v4.6.12/README.md#update-an-existing-installation)**
+
+### Correct it before it builds the wrong thing
+
+Before changing anything, your agent tells you in three short lines what the result depends on, what still holds from before and how it will see that it works. If it misunderstood you, you can say so before it costs you an afternoon.
+
+### Have someone else look before you do
+
+An agent that reviews its own work tends to like it. In larger work, a fresh agent now looks at each phase and tries to show what is wrong. The look is quick when your agent is sure and thorough when it is not. What fails is repaired and looked at again. You are asked only when they cannot settle it.
+
+### Explore an idea your way
+
+When you have an idea and no clear direction, choose who explores it. Your agent can do it alone and bring you the result, or go turn by turn with you until you say build.
+
+### Before you update
+
+- If you use cheapGPT or cLoop, stay on 4.6.9 for now. This version removes extensions, and they will return redesigned.
+- Finish any open task with the version you have. Your project memory stays where it is and still counts.
+- Update in place, then start a fresh session.
+
+### Changelog
+
+- One short way of working for small and large requests.
+- `agentic/goals.md` keeps your lasting limits, the open goal and what waits. Finished goals move to `agentic/done/`. Both are private to your computer.
+- One engineering specialist replaces five, for hard decisions about how to build.
+- After a change, your agent tries again only what the change could affect, and tells you what it carried over.
+- You can search everything you ever asked for in the project.
+- Goals close after four reviews, one for each phase. `review` prepares them.
+
 ## 4.6.9
 
 ### Get an answer the size of your problem

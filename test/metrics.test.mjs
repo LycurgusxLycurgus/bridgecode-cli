@@ -3,7 +3,7 @@ import { writeFile, mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { computeMetrics, runMetrics } from "../src/metrics.mjs";
-import { computeMetrics as engineMetrics } from "../engine/engine.mjs";
+import { computeMetrics as engineMetrics } from "../src/project-metrics.mjs";
 import { run } from "../src/cli.mjs";
 import { fixture, PACKAGE_ROOT } from "./helpers.mjs";
 

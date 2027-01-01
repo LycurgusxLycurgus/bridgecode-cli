@@ -1,1 +1,0 @@
-The task is closed and its record stays in agentic/tasks/. DONE brings the starting branch up to BEST when it can, and otherwise prints how to merge by hand. STOPPED keeps the record and merges nothing. New work starts with `{{cmd}} init`.
