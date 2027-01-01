@@ -24,7 +24,7 @@ for(const kind of ["changed-file","missing-coverage","forged-core-hash","forged-
  const p=path.join(root,".bridgecode/installation.json"),m=JSON.parse(await readFile(p));
  if(kind==="missing-coverage")delete m.managedFiles["bridgecode/writing.md"];
  else if(kind==="forged-core-hash"){
- const a=path.join(root,"AGENTS.md"),s=(await readFile(a,"utf8")).replace("## LAWS","## Tampered laws");
+ const a=path.join(root,"AGENTS.md"),s=(await readFile(a,"utf8")).replace("**Always.**","**Tampered.**");
  await writeFile(a,s);m.agents.managedHash=parseManagedAgents(s).managedHash;
  }else{await writeFile(path.join(root,"bridgecode/writing.md"),"tampered");if(kind==="forged-file-hash")m.managedFiles["bridgecode/writing.md"]=sha256("tampered");}
  await writeFile(p,JSON.stringify(m));const before=await snapshot(root);
@@ -90,12 +90,12 @@ test("an unrecorded 4.3 bootstrap in CLAUDE.md is refused without writes",async 
 });
 test("a new payload path that collides with repository content stops before writes, even when bytes match",async t=>{
  const root=await fixture(t);
- await mkdir(path.join(root,".bridgecode/engine/cards"),{recursive:true});
- await writeFile(path.join(root,".bridgecode/engine/cards/flow.md"),"repository owned");
+ await mkdir(path.join(root,".bridgecode/engine"),{recursive:true});
+ await writeFile(path.join(root,".bridgecode/engine/engine.mjs"),"repository owned");
  const before=await snapshot(root);
  await assert.rejects(installBridgecode(options(root)),/conflicts/);
  assert.deepEqual(await snapshot(root),before);
- await writeFile(path.join(root,".bridgecode/engine/cards/flow.md"),await readFile(path.join(PACKAGE_ROOT,"engine/cards/flow.md")));const identical=await snapshot(root);
+ await writeFile(path.join(root,".bridgecode/engine/engine.mjs"),await readFile(path.join(PACKAGE_ROOT,"engine/engine.mjs")));const identical=await snapshot(root);
  await assert.rejects(installBridgecode(options(root)),/conflicts/);
  assert.deepEqual(await snapshot(root),identical);
 });

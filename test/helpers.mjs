@@ -2,10 +2,11 @@ import { cp, mkdtemp, readFile, readdir, rm, writeFile, mkdir, realpath } from "
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { PAYLOAD_PATHS, MANIFEST_SCHEMA, sha256, EDITIONS, payloadMap } from "../src/manifest.mjs";
+import { PAYLOAD_PATHS, MANIFEST_SCHEMA, sha256, EDITIONS, payloadMap, loadPackageContext, ROLES_PATH, editionDef, isFusion } from "../src/manifest.mjs";
 import { buildManagedAgents } from "../src/repo-rules.mjs";
 import { buildBootstrap } from "../src/instructions.mjs";
-import { hookEntries, entryHash } from "../src/hooks.mjs";
+import { hookEntries, entryHash, mergeHooks } from "../src/hooks.mjs";
+import { releaseFor } from "../src/verification.mjs";
 export const PACKAGE_ROOT=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export { PAYLOAD_PATHS };
 export const EDITION_LIST=["codex","claude","fusion"];
@@ -55,5 +56,23 @@ export async function legacyInstall(root,version,{bootstraps=[]}={}){
  for(const p of bootstraps){const b=buildBootstrap(version);await writeFile(path.join(root,p),b+"\n");boot[p]=sha256(b);}
  await mkdir(path.join(root,".bridgecode"),{recursive:true});
  await writeFile(path.join(root,".bridgecode/installation.json"),JSON.stringify({package:"@bridgecode/cli",version,schemaVersion:2,projectRoot:root,instructionMode:bootstraps.length?"claude":"auto",instructionFiles:bootstraps,managedFiles,agents:{path:"AGENTS.md",managedHash:sha256(block)},bootstraps:boot,hooksEnabled:true,hookEntries:Object.fromEntries(Object.entries(entries).map(([k,e])=>[k,entryHash(e)]))},null,2)+"\n");
+}
+// The installation a 4.6 CLI with extensions produced (hooks on), built from its trusted snapshot; edition under the name it used.
+export async function snapshotInstall(root,version,{edition="fusion",extensions=[]}={}){
+ const old=JSON.parse(await readFile(path.join(PACKAGE_ROOT,"legacy",version+".json"),"utf8"));
+ const release=await releaseFor(await loadPackageContext(PACKAGE_ROOT),version,{edition,extensions});
+ const put=async(p,s)=>{await mkdir(path.dirname(path.join(root,p)),{recursive:true});await writeFile(path.join(root,p),s);};
+ const managedFiles={};
+ for(const [target,source]of Object.entries(old.payload[edition])){await put(target,old.files[source]);managedFiles[target]=sha256(old.files[source]);}
+ const {instruction,hookPath,hookConfig}=editionDef(edition);
+ await put(hookPath,old.hook);managedFiles[hookPath]=old.hookHash;
+ const block=buildManagedAgents(release.agents,version);await put(instruction,block+"\n");
+ const need=isFusion(edition)&&release.ext.needsCodexExec;
+ const merged=mergeHooks(null,root,null,true,edition,need?{need:true}:null);
+ const config=JSON.parse(merged.bytes),entries=hookEntries(root,edition,false,version);
+ config.hooks={UserPromptSubmit:[entries.UserPromptSubmit],SessionStart:[entries.SessionStart]};
+ await put(hookConfig,JSON.stringify(config,null,2)+"\n");
+ await put(ROLES_PATH,JSON.stringify(release.ext.rolesJson,null,2)+"\n");
+ await put(".bridgecode/installation.json",JSON.stringify({package:"@bridgecode/cli",version,schemaVersion:2,projectRoot:root,edition,extensions:extensions.map((id,i)=>({id,turnLine:release.ext.turnLines[i]})),instructionFiles:[],managedFiles,agents:{path:instruction,managedHash:sha256(block)},bootstraps:{},hooksEnabled:true,hookEntries:Object.fromEntries(Object.entries(entries).map(([k,e])=>[k,entryHash(e)])),hookConfigCreated:true,permission:need?{added:merged.permissionAdded}:null},null,2)+"\n");
 }
 export const read=(root,p)=>readFile(path.join(root,p),"utf8");

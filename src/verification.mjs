@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { assertHashMap, sha256, EDITIONS, LEGACY_HOOK_PATH, assertEdition, payloadMap, editionSource, RESERVED, canonicalEdition, editionDef, isFusion, EDITION_ALIASES } from './manifest.mjs';
+import { MAP_PATH, MAP_ASIDE, EXPLORE, assertHashMap, sha256, EDITIONS, LEGACY_HOOK_PATH, assertEdition, payloadMap, editionSource, RESERVED, canonicalEdition, editionDef, isFusion, EDITION_ALIASES } from './manifest.mjs';
 import { parseManagedAgents, buildManagedAgents, buildLegacyAgents, isRulesPopulated } from './repo-rules.mjs';
 import { parseBootstrap, buildBootstrap, buildLegacyBootstrap } from './instructions.mjs';
 import { parseHookConfig, hookEntries, entryHash, ownedEntries } from './hooks.mjs';
@@ -47,6 +47,8 @@ export async function verifyInstalled(context,metadata,read) {
   assertHashMap(metadata.managedFiles,'managed metadata path');
   assertHashMap(metadata.bootstraps,'bootstrap metadata path');
   const expected={...release.files};
+  if(expected[MAP_PATH]&&!Object.hasOwn(metadata.managedFiles,MAP_PATH)&&Object.hasOwn(metadata.managedFiles,MAP_ASIDE)){expected[MAP_ASIDE]=expected[MAP_PATH];delete expected[MAP_PATH];}
+  if(metadata.explore!==undefined&&!EXPLORE.includes(metadata.explore))throw new Error('Invalid explore setting: '+metadata.explore);
   if(metadata.schemaVersion===2){
     if(typeof metadata.hooksEnabled!=='boolean')throw new Error('Missing hooks mode');
     if(metadata.hooksEnabled)expected[release.hookPath]=release.hookHash;

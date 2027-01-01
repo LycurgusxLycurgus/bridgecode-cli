@@ -1,17 +1,19 @@
 // Copy the authoring source ../condensation into the package payload:
-// shared/bridgecode/*.md -> bridgecode/, shared/engine/ -> engine/, roles/*.json -> roles/,
-// <edition>/{generalist, README_HUMAN.txt} -> editions/<edition>/.
+// shared/bridgecode/*.md -> bridgecode/, shared/engine/ -> engine/,
+// shared/policy.md -> <edition>/{generalist}; <edition>/{generalist, README_HUMAN.txt} -> editions/<edition>/.
 // The synced folders hold only copies, so a file the source no longer has is removed from them.
 import { readdir, readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EDITIONS, PAYLOAD_PATHS, ENGINE_FILES, EXTENSIONS, rolesSource } from '../src/manifest.mjs';
+import { EDITIONS, PAYLOAD_PATHS, ENGINE_FILES } from '../src/manifest.mjs';
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const source=path.resolve(root,'../condensation');
+// One policy for the three editions: shared/policy.md with the lines of editions.json that name each host.
+const policy=await readFile(path.join(source,'shared/policy.md'),'utf8'),hosts=JSON.parse(await readFile(path.join(source,'shared/editions.json'),'utf8'));
+for(const [ed,{instruction}]of Object.entries(EDITIONS))await writeFile(path.join(source,ed,instruction),policy.replace(/\{\{(\w+)\}\}/g,(_,k)=>hosts[ed][k]));
 const copies={};
 for(const f of await readdir(path.join(source,'shared/bridgecode')))if(f.endsWith('.md'))copies['bridgecode/'+f]='shared/bridgecode/'+f;
 for(const f of ENGINE_FILES)copies['engine/'+f]='shared/engine/'+f;
-for(const id of EXTENSIONS)copies[rolesSource(id)]=rolesSource(id);
 for(const [ed,{instruction}]of Object.entries(EDITIONS))for(const f of [instruction,'README_HUMAN.txt'])copies[`editions/${ed}/${f}`]=`${ed}/${f}`;
 const missing=PAYLOAD_PATHS.filter(p=>!copies[p]),unexpected=Object.keys(copies).filter(p=>!PAYLOAD_PATHS.includes(p));
 if(missing.length||unexpected.length)throw new Error('Source and payload list differ. Missing: '+missing.join(', ')+' Unexpected: '+unexpected.join(', '));

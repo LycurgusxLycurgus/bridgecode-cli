@@ -1,7 +1,7 @@
 {
   "name": "@bridgecode/cli",
-  "version": "4.6.9",
-  "description": "Install, update and verify Bridgecode, a harness director for Codex and Claude Code: one policy, an engine that enforces the flow and witnesses runs, verdicts and the user's answers, on-demand specialists, project memory, and optional cheapGPT and cLoop role assignments.",
+  "version": "4.6.12",
+  "description": "Install, update and verify Bridgecode for Codex and Claude Code: direction, continuity and correction, so agents can engineer excellent software with autonomy.",
   "type": "module",
   "bin": {
     "bridgecode": "bin/bridgecode.mjs"
@@ -18,7 +18,6 @@
     "src/",
     "bridgecode/",
     "engine/",
-    "roles/",
     "editions/",
     "hooks/",
     "legacy/"
@@ -26,7 +25,7 @@
   "scripts": {
     "build:manifest": "node scripts/build-manifest.mjs",
     "prepack": "npm run build:manifest",
-    "test": "node --test test/lifecycle.test.mjs test/safety.test.mjs test/hooks.test.mjs test/policy.test.mjs test/extensions.test.mjs test/metrics.test.mjs test/doctor.test.mjs test/flow.test.mjs test/release.test.mjs test/issue.test.mjs test/upgrade-4.6.6.test.mjs",
+    "test": "node --test test/lifecycle.test.mjs test/safety.test.mjs test/hooks.test.mjs test/goal.test.mjs test/policy.test.mjs test/extensions.test.mjs test/metrics.test.mjs test/doctor.test.mjs test/release.test.mjs",
     "test:tarball": "node --test test/tarball.test.mjs",
     "sync:payload": "node scripts/sync-payload.mjs",
     "test:release": "node scripts/test-release.mjs"

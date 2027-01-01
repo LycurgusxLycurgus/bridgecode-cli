@@ -1,11 +1,12 @@
+import { oldInstructions } from './old-instructions.mjs';
 import { assertProjectDirectory, loadPackageContext, readOptional, METADATA_PATH, isFusion } from "./manifest.mjs";
 import { verifyInstalled, instructionBudget, installedEdition } from "./verification.mjs";
 import { JOURNAL } from "./transaction.mjs";
 import { ARCHITECTURE_PATH, IMPORT_NOTICE } from "./repo-rules.mjs";
 import { detectStandalones } from "./extensions.mjs";
 
-// The memory shape is the engine's memoryShape guard: one module for the guard and for doctor.
-import { MEMORY_SECTIONS, checkMemoryShape } from "../engine/engine.mjs";
+// The shape of the memory files of earlier versions, while a project still has them.
+import { MEMORY_SECTIONS, checkMemoryShape } from "./project-metrics.mjs";
 export { MEMORY_SECTIONS, checkMemoryShape };
 
 export async function inspectInstallation({projectRoot,project,packageRoot,packageContext}={}) {
@@ -24,14 +25,12 @@ export async function inspectInstallation({projectRoot,project,packageRoot,packa
     checks.push({name:"canonical payload, core, metadata, hooks and extensions",ok:true,detail:`${installedEdition(metadata)} edition; complete expected set verified against package`});
   }catch(e){checks.push({name:"installation integrity",ok:false,detail:e.message});}
   try{
-    const instruction=installed?.release.instruction??"AGENTS.md";
+    const instruction=installed?.release.instruction??metadata?.agents?.path??"AGENTS.md";
+    const old = await oldInstructions(root, instruction); if (old) warnings.push(old);
     const n=await instructionBudget(read,instruction);
     checks.push({name:`${instruction} size (informational)`,ok:true,detail:`${n} bytes; no Bridgecode size gate; host instruction discovery is not certified`});
     if(n>32768)warnings.push(`Large ${instruction}: check the host's actual instruction-loading configuration; size does not block installation.`);
-    const override=await read(".bridgecode/roles.override.json");
-    if(override){let roles;try{roles=Object.keys(JSON.parse(override.toString("utf8"))??{}).join(", ");}catch{roles=null;}warnings.push(roles===null?".bridgecode/roles.override.json is not valid JSON: the engine refuses to run until it is fixed or removed.":`.bridgecode/roles.override.json overrides roles.json for: ${roles||"no roles"}.`);}
-    const sink=await read(".bridgecode/report-sink.json");
-    if(sink){let command=null;try{const c=JSON.parse(sink.toString("utf8"));if(Array.isArray(c?.command)&&c.command.length&&c.command.every(w=>typeof w==="string"))command=c.command.join(" ");}catch{}warnings.push(command===null?".bridgecode/report-sink.json is not a valid sink (a JSON object with a nonempty command argument array): issue submit refuses until it is fixed or removed.":`Report sink configured (.bridgecode/report-sink.json): issue submit sends a method issue report, after the owner's consent to its exact bytes, to: ${command}`);}
+    for(const p of [".bridgecode/roles.override.json",".bridgecode/report-sink.json"])if(await read(p))warnings.push(`${p} belongs to an earlier version and nothing uses it now: remove it when you clean up.`);
     if(await read("AGENTS.override.md"))warnings.push("AGENTS.override.md can shadow root AGENTS.md; inspect active host guidance.");
     if((await read(ARCHITECTURE_PATH))?.toString("utf8").includes(IMPORT_NOTICE))warnings.push("URGENT: imported architecture constraints remain binding and unverified. Reconcile with code/tests within authorized scope.");
     for(const file of Object.keys(MEMORY_SECTIONS)){
@@ -43,7 +42,7 @@ export async function inspectInstallation({projectRoot,project,packageRoot,packa
       const agents=(await read("AGENTS.md"))?.toString("utf8")??"";
       if(/bridgecode:managed:|cheapgpt:managed:|cloop:managed:/.test(agents))warnings.push("AGENTS.md holds an orchestration block under the fusion edition; Codex sub-agents would load it as their policy. Remove it.");
     }
-    for(const s of await detectStandalones(read,root))warnings.push(`Two orchestrators: a standalone ${s.name} is installed. bridgecode install --project . prints what removing it changes; with the user's yes run bridgecode install --project . --replace-standalones, then install again with the extension they choose (suggested: --extension ${s.extension}).`);
+    for(const s of await detectStandalones(read,root))warnings.push(`Two orchestrators: a standalone ${s.name} is installed. bridgecode install --project . prints what removing it changes; with the user's yes run bridgecode install --project . --replace-standalones, then install again.`);
   }catch(e){checks.push({name:"repository instruction/memory access",ok:false,detail:e.message});}
   if(installed?.parsed.rules)warnings.push("Legacy repo rules detected inside the core; update to transfer them into agentic/architecture.md.");
   if(metadata?.hooksEnabled)warnings.push("Hook registration verified; host trust, activation and model compliance are not certified.");

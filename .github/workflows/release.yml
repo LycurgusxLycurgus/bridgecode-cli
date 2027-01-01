@@ -30,7 +30,6 @@ jobs:
           kind=$(node scripts/release-plan.mjs "$GITHUB_REF_NAME" "$RUNNER_TEMP/notes.md")
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
       - run: npm run build:manifest
-      - run: node tools/flow-diagram.mjs --check
       - run: npm test
       - run: npm run test:release -- --output release
       - name: Publish the verified archive (draft until the asset downloads intact)
